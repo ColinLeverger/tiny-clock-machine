@@ -92,7 +92,7 @@ const sync = TCMSync.create({ getEvents: () => events, setEvents: l => { events 
   await sync.push(false);
   const merged = [1000, 3000, 4000, 5000, 5500, 7000, 6300];
   assert.deepEqual(events.map(e => e.t), merged);
-  assert.deepEqual(JSON.parse(atob(remoteFile.content)).events.map(e => e.t), merged);
+  assert.deepEqual(JSON.parse(atob(remoteFile.content)).events.map(e => e.t), merged.slice().sort((a, b) => a - b));
   assert.deepEqual(calls.slice(-3).map(c => c.split(":")[0]), ["PUT", "GET", "PUT"]);
   assert.equal(calls.at(-1), "PUT:theirs", "retry carries the sha GitHub has now");
   assert.equal(statuses.pop(), "ok");
@@ -152,6 +152,25 @@ const sync = TCMSync.create({ getEvents: () => events, setEvents: l => { events 
   await sync.push(false);
   assert.ok(JSON.parse(atob(remoteFile.content)).events.some(e => e.t === 9000));
   assert.deepEqual(TCMSync.cleanExtra({ settings: { leave2027: [5, 2], leave2028: "x", leave2029: [0, 25] } }).settings, { leave2029: [0, 25] });
+  // An older version saved the file without the days-off setting. This device
+  // takes the rest, keeps its own copy and sends it back.
+  extra = { settings: { ...S0 }, days: {} }; sync.changed(); await sync.push(false);
+  remoteFile = { sha: "oldapp", content: btoa(JSON.stringify({ events: [], settings: { target: 41, end: "17:30", since: 0 }, days: {} })) };
+  await sync.refresh();
+  assert.deepEqual(extra.settings, { ...S0, target: 41 });
+  assert.ok(sync.config().dirty, "the lost setting is due to go back");
+  await sync.push(false);
+  assert.deepEqual(JSON.parse(atob(remoteFile.content)).settings, { ...S0, target: 41 });
+  await sync.refresh(); assert.ok(!sync.config().dirty, "and then it settles");
+  // same, when that copy was already taken before this fix: same sha, still sent
+  extra = { settings: { ...extra.settings, leave2028: [0, 25] }, days: {} };
+  await sync.refresh(); assert.ok(sync.config().dirty, "an old loss heals too");
+  await sync.push(false);
+  assert.deepEqual(JSON.parse(atob(remoteFile.content)).settings.leave2028, [0, 25]);
+  // a setting from a newer version is carried along; the file is ASCII, one entry per line
+  const future = TCMSync.parse(TCMSync.serialize([{ k: "out", t: 2 }, { k: "in", t: 1 }], { settings: { theme: "d\u00e9j\u00e0" }, days: {} }));
+  assert.deepEqual(future, { events: [{ k: "in", t: 1 }, { k: "out", t: 2 }], extra: { settings: { theme: "d\u00e9j\u00e0" }, days: {} } });
+  assert.ok(/^[\x00-\x7f]*$/.test(TCMSync.serialize([], { settings: { theme: "\u00e9" }, days: {} })));
   // junk in the file is dropped, a bare list still parses
   assert.deepEqual(TCMSync.parse(JSON.stringify({ events: [], days: { "2027-05-06": "work" } })).extra.days, { "2027-05-06": "work" });
   assert.deepEqual(TCMSync.parse(JSON.stringify({ events: [], settings: { target: -1, end: "25h" }, days: { "nope": "off", "2026-10-08": "sick" } })).extra, { settings: {}, days: {} });

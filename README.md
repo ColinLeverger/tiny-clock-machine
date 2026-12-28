@@ -232,6 +232,15 @@ read and write access to that one private repository and its punch log,
 which the git history restores. If that is too much, serve the app from a
 domain of your own (a `CNAME` file in the repo) so it gets its own origin.
 
+**What the file holds.** Everything set in the app is in one object,
+`settings` (weekly target, day end, balance start, days off per year), next to
+`days` (time off) and `events` (punches), one entry per line so the git
+history of the file reads as what changed. The browser keeps the same object
+under `tcm-settings`. The token and the last export date stay in the browser.
+A page left open checks GitHub every 30 seconds, and looks for a new version of
+the app when it comes back to the front. A setting unknown to an older version
+is not lost: a device that still has it sends it back.
+
 ## Privacy
 
 Punches live in `localStorage` of the browser you use. Nothing leaves the

@@ -89,9 +89,10 @@
     var repo=d.querySelector("#syncRepo"); repo.focus();
     check((w.getComputedStyle(d.querySelector(".actionbar")).display === "none") === w.matchMedia("(pointer:coarse)").matches, "The bottom bar leaves room for a touch keyboard only"); repo.blur();
     check(w.getComputedStyle(d.querySelector("#punch")).display === "none", "The clock button belongs to Today");
+    function settingsOf() { return JSON.parse(w.localStorage.getItem("tcm-settings")); }
     var since=d.querySelector("#sinceDate"); since.value="2026-10-20"; since.dispatchEvent(new w.Event("change",{bubbles:true}));
-    check(+w.localStorage.getItem("tcm-since")===at(20,0) && d.querySelector("#balance").textContent.includes("since"), "Balance start date is a setting");
-    click(w,"#sinceClear"); check(!w.localStorage.getItem("tcm-since") && d.querySelector("#sinceClear").hidden, "Balance goes back to all time");
+    check(settingsOf().since===at(20,0) && d.querySelector("#balance").textContent.includes("since"), "Balance start date is a setting");
+    click(w,"#sinceClear"); check(settingsOf().since===0 && d.querySelector("#sinceClear").hidden, "Balance goes back to all time");
     var starts=Array.from(d.querySelectorAll("#history details")).map(el=>+el.dataset.w);
     check(starts[0]===new Date(2026,9,26).getTime() && starts.every((t,i)=>!i||t<starts[i-1]), "History lists the latest week first");
     check(d.querySelector("#history .thisweek .dayrow").dataset.view==="today", "Today leads the current week");

@@ -287,33 +287,42 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   if (!Array.isArray(events)) events = [];
 
   var TITLE = document.title, lastErr = "";
+  // Everything set in the app sits in one object, the same one as "settings" in
+  // the GitHub file. A setting never touched is absent and has its default here.
+  // What belongs to this browser only (token, last export) stays out of it.
+  function settings() {
+    try {
+      var raw = localStorage.getItem("tcm-settings");
+      if (raw) return TCMSync.cleanExtra({ settings: JSON.parse(raw) }).settings;
+      // Before 2026-12-28 each setting had a key of its own.
+      var old = JSON.parse(localStorage.getItem("tcm-leave") || "{}");
+      old.target = +localStorage.getItem("tcm-target"); old.end = localStorage.getItem("tcm-end");
+      if (localStorage.getItem("tcm-since")) old.since = +localStorage.getItem("tcm-since");
+      return TCMSync.cleanExtra({ settings: old }).settings;
+    } catch (_) { return {}; }
+  }
+  function storeSettings(x) { localStorage.setItem("tcm-settings", JSON.stringify(x)); }
+  function set(key, value) { var x = settings(); x[key] = value; storeSettings(x); save(); }
   // Weekly target in hours; the daily target is a fifth of it.
   // ponytail: five-day week, fixed; add a days/week input if a 4-day week shows up.
-  function target() { var h = parseFloat(localStorage.getItem("tcm-target")); return h > 0 ? h : 39; }
+  function target() { return settings().target || 39; }
   function dailyMs() { return target() * H / 5; }
   // Latest clock-out of a day, "HH:MM" -> minutes since midnight.
-  function endMin() { var p = (localStorage.getItem("tcm-end") || "").split(":"); return p.length === 2 ? +p[0] * 60 + +p[1] : TCM.END; }
+  function endMin() { var p = (settings().end || "").split(":"); return p.length === 2 ? +p[0] * 60 + +p[1] : TCM.END; }
   function endHHMM() { var m = endMin(); return TCM.hhmm(new Date(2000, 0, 1, 0, m)); }
   // The balance counts from this day on (0 = all time).
-  function since() { return +localStorage.getItem("tcm-since") || 0; }
+  function since() { return settings().since || 0; }
   // Day marks {dayKey: "off"|"half"}.
   function ownMarks() { try { return TCMSync.cleanExtra({ days: JSON.parse(localStorage.getItem("tcm-days") || "{}") }).days; } catch (_) { return {}; } }
   // The same with public holidays filled in: what every calculation uses.
   // They have no end, so stop a year past today and the month on screen.
   function marks() { return TCM.effectiveMarks(ownMarks(), Math.max(new Date().getFullYear(), new Date(month).getFullYear()) + 1); }
-  // Leave allowances {leaveYYYY: [days on 1 January, total by 31 December]}.
-  function allowances() { try { return TCMSync.cleanExtra({ settings: JSON.parse(localStorage.getItem("tcm-leave") || "{}") }).settings; } catch (_) { return {}; } }
-  function allowance(y) { var a = allowances()["leave" + y]; return a && a.length ? a : null; }
+  // Leave allowance of a year: [days on 1 January, total by 31 December].
+  function allowance(y) { var a = settings()["leave" + y]; return a && a.length ? a : null; }
   // Everything that travels with the punches: settings and day marks.
-  function getExtra() { return { settings: Object.assign({ target: target(), end: endHHMM(), since: since() }, allowances()), days: ownMarks() }; }
+  function getExtra() { return { settings: settings(), days: ownMarks() }; }
   function setExtra(x) {
-    var s = x.settings || {};
-    if (s.target) localStorage.setItem("tcm-target", s.target);
-    if (s.end) localStorage.setItem("tcm-end", s.end);
-    if (s.since != null) { if (s.since) localStorage.setItem("tcm-since", s.since); else localStorage.removeItem("tcm-since"); }
-    var leave = allowances();
-    Object.keys(s).forEach(function (k) { if (/^leave/.test(k)) leave[k] = s[k]; });
-    localStorage.setItem("tcm-leave", JSON.stringify(leave));
+    storeSettings(Object.assign(settings(), x.settings));
     localStorage.setItem("tcm-days", JSON.stringify(x.days || {}));
     render();
   }
@@ -714,7 +723,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     save();
     toast("Session deleted", function () { gone.forEach(function (e) { if (find(e.k, e.t) < 0) events.push(e); }); });
   });
-  $("sinceDate").onchange = function () { if (this.value) localStorage.setItem("tcm-since", at(this.value, "00:00")); else localStorage.removeItem("tcm-since"); save(); };
+  $("sinceDate").onchange = function () { set("since", this.value ? at(this.value, "00:00") : 0); };
   // December is when next year gets planned.
   (function (d) {
     var y = d.getFullYear();
@@ -723,16 +732,14 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   })(new Date());
   $("leaveYear").onchange = leaveForm;
   $("leaveStart").onchange = $("leaveEnd").onchange = function () {
-    var a = $("leaveStart").value, b = $("leaveEnd").value, all = allowances();
+    var a = $("leaveStart").value, b = $("leaveEnd").value;
     if (!a !== !b) return; // half filled in
     if (a && +b < +a) { $("leavePreview").textContent = "The December total cannot be lower than the January one."; return; }
-    all["leave" + $("leaveYear").value] = a ? [+a, +b] : [];
-    localStorage.setItem("tcm-leave", JSON.stringify(all));
-    save(); leaveForm();
+    set("leave" + $("leaveYear").value, a ? [+a, +b] : []); leaveForm();
   };
-  $("sinceClear").onclick = function () { localStorage.removeItem("tcm-since"); save(); };
-  $("target").onchange = function () { localStorage.setItem("tcm-target", this.value); save(); };
-  $("dayEnd").onchange = function () { if (this.value) localStorage.setItem("tcm-end", this.value); else localStorage.removeItem("tcm-end"); save(); };
+  $("sinceClear").onclick = function () { set("since", 0); };
+  $("target").onchange = function () { if (+this.value > 0) set("target", +this.value); };
+  $("dayEnd").onchange = function () { set("end", this.value || TCM.hhmm(new Date(2000, 0, 1, 0, TCM.END))); };
   $("badge").onclick = function () { Notification.requestPermission().then(render, render); };
 
   // --- history navigation, sessions and marks
@@ -781,8 +788,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     localStorage.setItem("tcm-exported", Date.now()); foot();
   }
   $("export").onclick = function () {
-    var x = getExtra();
-    download(JSON.stringify({ events: events, settings: x.settings, days: x.days }, null, 1), "application/json", "json");
+    download(TCMSync.serialize(events, getExtra()), "application/json", "json");
   };
   // One row per day, hours as decimals so a spreadsheet can sum them.
   $("exportCsv").onclick = function () {
@@ -837,7 +843,13 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
   // Re-render the running counter, unless the user is mid-edit.
-  setInterval(function () { if (!document.activeElement || !/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(false); }, 30000);
+  // A page left open also looks at GitHub, or another device's changes would
+  // wait until this one is left and reopened.
+  setInterval(function () {
+    if (document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
+    render(false);
+    if (!document.hidden) sync.refresh();
+  }, 30000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) render(false); });
   render();
 
@@ -846,7 +858,11 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       if (had && !reloaded) { reloaded = true; location.reload(); }
     });
-    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
+      // An app kept open for days must still get new versions.
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update().catch(function () {}); });
+      setInterval(function () { reg.update().catch(function () {}); }, 3600000);
+    });
   }
 })();
 </script>

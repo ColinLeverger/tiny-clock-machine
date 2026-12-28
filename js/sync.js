@@ -48,7 +48,9 @@ var TCMSync = (function (root) {
     if (s.since >= 0) out.settings.since = +s.since;
     Object.keys(s).forEach(function (k) {
       var v = s[k];
-      if (/^leave\d{4}$/.test(k) && Array.isArray(v) && (!v.length || (v.length === 2 && v[0] >= 0 && v[1] >= v[0]))) out.settings[k] = v.map(Number);
+      if (/^leave\d{4}$/.test(k)) { if (Array.isArray(v) && (!v.length || (v.length === 2 && v[0] >= 0 && v[1] >= v[0]))) out.settings[k] = v.map(Number); }
+      // A setting from a newer version: carried along, never dropped.
+      else if (/^[a-z]\w*$/i.test(k) && !/^(target|end|since)$/.test(k)) out.settings[k] = v;
     });
     Object.keys(d).forEach(function (k) { if (/^\d{4}-\d\d-\d\d$/.test(k) && (d[k] === "off" || d[k] === "half" || d[k] === "work")) out.days[k] = d[k]; });
     return out;
@@ -59,6 +61,8 @@ var TCMSync = (function (root) {
   }
   // Three-way, per key, against what GitHub last acknowledged: a key this
   // device did not touch follows GitHub (removals included), else it wins.
+  // A setting missing from GitHub is not a removal, only a version that did
+  // not know it: clearing one is always written down (since: 0, leave: []).
   function mergeExtra3(base, local, remote) {
     function part(b, l, r) {
       var out = {};
@@ -68,7 +72,7 @@ var TCMSync = (function (root) {
       });
       return out;
     }
-    return { settings: part(base.settings, local.settings, remote.settings), days: part(base.days, local.days, remote.days) };
+    return { settings: part(base.settings, local.settings, Object.assign({}, local.settings, remote.settings)), days: part(base.days, local.days, remote.days) };
   }
   // The file: {events, settings, days}, or a bare punch list from before.
   function parse(json) {
@@ -77,7 +81,14 @@ var TCMSync = (function (root) {
     if (!x || !Array.isArray(x.events)) throw new Error("not a punch log");
     return { events: x.events, extra: cleanExtra(x) };
   }
-  function serialize(events, extra) { return JSON.stringify({ events: events, settings: extra.settings, days: extra.days }); }
+  // One setting, day or punch per line, in order, so the git history of the
+  // file reads as what changed. ASCII only, for btoa.
+  function serialize(events, extra) {
+    function lines(o) { return "{" + Object.keys(o).sort().map(function (k) { return "\n" + JSON.stringify(k) + ": " + JSON.stringify(o[k]); }).join(",") + "\n}"; }
+    var list = events.slice().sort(function (a, b) { return a.t - b.t; });
+    return ('{\n"settings": ' + lines(extra.settings) + ',\n"days": ' + lines(extra.days) + ',\n"events": [\n' + list.map(function (e) { return JSON.stringify(e); }).join(",\n") + "\n]\n}\n")
+      .replace(/[^\x00-\x7f]/g, function (c) { return "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); });
+  }
 
   // opts: getEvents() -> list, setEvents(list) (persist without re-syncing),
   //       getExtra() -> {settings, days}, setExtra(extra), onStatus(kind, text)
@@ -92,7 +103,9 @@ var TCMSync = (function (root) {
       var url = "https://api.github.com/repos/" + cfg.repo + "/contents/" + PATH + (method === "GET" ? "?ref=" + BRANCH : "");
       var headers = { Accept: "application/vnd.github+json", Authorization: "Bearer " + cfg.token, "X-GitHub-Api-Version": "2022-11-28" };
       if (body) headers["Content-Type"] = "application/json";
-      var r = await root.fetch(url, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store", keepalive: !!keepalive });
+      var text = body ? JSON.stringify(body) : undefined;
+      // Browsers refuse a keepalive request over 64 KB, about a year of punches.
+      var r = await root.fetch(url, { method: method, headers: headers, body: text, cache: "no-store", keepalive: !!keepalive && (!text || text.length < 60000) });
       if (r.status === 404) return null;
       var data = await r.json().catch(function () { return {}; });
       if (!r.ok) { var e = new Error(data.message || "GitHub returned " + r.status); e.status = r.status; throw e; }
@@ -119,10 +132,16 @@ var TCMSync = (function (root) {
       acked(res.content.sha, list, x);
     }
     function take(r) {
-      var list = union(r.events, []);
+      var list = union(r.events, []), mine = extra().settings;
       opts.setEvents(list);
-      opts.setExtra(r.extra);
+      opts.setExtra({ settings: Object.assign({}, mine, r.extra.settings), days: r.extra.days });
       acked(r.sha, list, extra());
+      sendBack(r);
+    }
+    // A setting this device has and GitHub lost (an older version saved without
+    // it): send it back, or the other devices never see it.
+    function sendBack(r) {
+      if (Object.keys(extra().settings).some(function (k) { return !(k in r.extra.settings); })) changed();
     }
 
     async function push(force, keepalive) {
@@ -165,13 +184,14 @@ var TCMSync = (function (root) {
     // Local is clean and GitHub moved on (another device wrote): take it.
     // Nothing local can be lost, everything here was already acknowledged.
     async function refresh() {
-      if (!cfg || busy || cfg.dirty) return;
+      if (!cfg || busy || cfg.dirty || (root.navigator && root.navigator.onLine === false)) return;
       busy = true;
       try {
         var r = await remote();
         // Dirty by now: a punch came in during the fetch. Taking GitHub's copy
         // would erase it, so its own push merges the two instead.
         if (cfg && !cfg.dirty && r && r.sha !== cfg.sha) { take(r); status("ok", "Loaded from GitHub " + when(cfg.at)); }
+        else if (cfg && !cfg.dirty && r) { status("ok", "Up to date with GitHub " + when(Date.now())); sendBack(r); }
       } catch (e) { fail(e); }
       finally { busy = false; }
       if (cfg && cfg.dirty) { clearTimeout(timer); timer = setTimeout(function () { push(false); }, 2000); }
@@ -204,7 +224,7 @@ var TCMSync = (function (root) {
     function start() {
       root.addEventListener("pagehide", flush);
       root.addEventListener("online", flush);
-      if (root.document) root.document.addEventListener("visibilitychange", function () { if (root.document.hidden) flush(); else refresh(); });
+      if (root.document) root.document.addEventListener("visibilitychange", function () { if (root.document.hidden) flush(); else if (cfg && cfg.dirty) push(false); else refresh(); });
       if (!cfg) { status("off", "Not connected"); return; }
       if (!opts.getEvents().length) return pull();
       if (cfg.dirty) return push(false);
@@ -212,7 +232,7 @@ var TCMSync = (function (root) {
       return refresh();
     }
     return { config: function () { return cfg; }, connect: connect, disconnect: disconnect, changed: changed,
-      push: push, pull: pull, flush: flush, start: start };
+      push: push, pull: pull, refresh: refresh, flush: flush, start: start };
   }
   return { create: create, union: union, merge: merge, cleanExtra: cleanExtra, mergeExtra: mergeExtra, mergeExtra3: mergeExtra3, parse: parse, serialize: serialize, PATH: PATH };
 })(typeof window !== "undefined" ? window : globalThis);
