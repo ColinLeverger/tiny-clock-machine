@@ -110,7 +110,8 @@ time off never sit below the data, however many weeks pile up.
   one block per session: a long single block is a forgotten lunch, hatched is
   still open, the thin tick is the day-end cap.
 - **History** — one month at a time, every week of it, one line per weekday
-  with its bar and total; days without a record show too. **Go to date**
+  with its bar and total; days without a record show too. The latest day
+  comes first; days and weeks still to come follow under a label. **Go to date**
   jumps to any day, weekends included. Tap a day to correct it: time inputs
   save automatically, **Delete** removes a session (with an **Undo**), **Add
   lunch 12:00–14:00** splits a session, and **+ Add 09:00–17:00** fills a day

@@ -144,6 +144,8 @@ body:not([data-view=today]) .tabs{margin-top:0}
 .dayrow .none{color:var(--muted)}
 .dayrow .flags{grid-column:1/-1;font-size:.85rem}
 .weektools{display:flex;flex-wrap:wrap;gap:.5rem;padding:.5rem .75rem;border-top:1px solid var(--line)}
+.upcoming{margin:.8rem 0 .4rem}
+details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)}
 .weektools:empty{display:none}
 .seg{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
 .seg .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:700}
@@ -449,6 +451,12 @@ body:not([data-view=today]) .tabs{margin-top:0}
     $("monthSummary").textContent = text;
     $("thisMonth").hidden = month === TCM.monthStart(now);
   }
+  // Latest first, so today leads; what has not started yet follows in calendar
+  // order under a label, not on top as a block of empty rows.
+  function latestFirst(list, start, now, label, html) {
+    var past = list.filter(function (x) { return start(x) <= now; }).reverse(), next = list.filter(function (x) { return start(x) > now; });
+    return past.map(html).join("") + (past.length && next.length ? '<p class="upcoming muted small">' + label + '</p>' : "") + next.map(html).join("");
+  }
   // Every week of the month, recorded or not, so any day or week can be
   // filled in or marked off where it stands, future ones included.
   function renderHistory(days, byStart, now) {
@@ -456,7 +464,7 @@ body:not([data-view=today]) .tabs{margin-top:0}
     days.forEach(function (d) { byKey[d.key] = d; });
     document.querySelectorAll("#history details").forEach(function (d) { openWeeks[d.dataset.w] = d.open; });
     monthHead(days, now);
-    $("history").innerHTML = TCM.monthWeeks(month).map(function (w) {
+    $("history").innerHTML = latestFirst(TCM.monthWeeks(month), Number, now, "Upcoming weeks", function (w) {
       var list = byStart[w] ? byStart[w].days : [], current = w === TCM.weekStart(now), m = marks();
       var keys = TCM.weekdays(w).concat([5, 6].map(function (i) { return TCM.dayKey(TCM.shiftDays(w, i)); }).filter(function (k) { return byKey[k] || k === goneTo || k === TCM.dayKey(now); }));
       var free = TCM.freeDays(w, list).length, off = TCM.weekdays(w).filter(function (k) { return m[k] === "off"; }).length;
@@ -464,8 +472,8 @@ body:not([data-view=today]) .tabs{margin-top:0}
         '</span><span class="s">' + esc(weekFigures(list, w, now)) + '</span></summary><div class="weektools">' +
         (free ? '<button class="btn" id="off-' + w + '" data-weekoff="' + w + '">' + (free === 5 ? "Mark week off" : "Mark " + plural(free, "empty day") + " off") + "</button>" : "") +
         (off ? '<button class="btn" id="clear-' + w + '" data-weekclear="' + w + '">Clear ' + plural(off, "day") + " off</button>" : "") + "</div>" +
-        keys.map(function (k) { return dayRow(byKey[k] || emptyDay(k), now); }).join("") + "</details>";
-    }).join("");
+        latestFirst(keys, function (k) { return at(k, "00:00"); }, now, "Later this week", function (k) { return dayRow(byKey[k] || emptyDay(k), now); }) + "</details>";
+    });
   }
   function dayButton(d) {
     return '<button class="btn" data-jump="' + d.key + '">' + esc(dateLabel(d.start)) + ' · ' + TCM.fmt(d.ms) + '</button>';
