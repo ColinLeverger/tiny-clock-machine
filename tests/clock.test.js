@@ -191,6 +191,6 @@ assert.deepEqual(TCM.punch([], auto, undefined, "out"), []);
 assert.deepEqual(TCM.punch(inside, auto, undefined, "out"), [{k:"out",t:auto,source:"recorded"}]);
 assert.deepEqual(TCM.punch([{k:"in",t:at(2026,10,29,9,0)}], auto, undefined, "out"), [], "yesterday's open session is left for review");
 // Leave: an even share per month, rounded down to the half day.
-assert.deepEqual([0,1,2,5,11].map(m => TCM.earned([0, 25], m)), [2, 4, 6, 12.5, 25]);
+assert.deepEqual([0,1,2,5,6,11].map(m => TCM.earned([0, 25], m)), [2, 4, 6, 12, 14.5, 25]);
 assert.equal(TCM.earned([3, 3], 6), 3);
 console.log("clock tests passed");

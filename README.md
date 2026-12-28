@@ -104,7 +104,8 @@ time off never sit below the data, however many weeks pile up.
   line under the month name counts the days off of the month and the year.
 - **Days off left** — in *Settings → Days off*, enter the days you have on 1
   January and the total by 31 December, both before taking any. The difference
-  is earned evenly each month and rounded down to the half day; the preview
+  is earned evenly each month (a share cut to two decimals, as payroll does)
+  and rounded down to the half day; the preview
   shows every month, to check against a payslip. *History* then shows, under
   the month, the days left at its end, and warns when what is planned
   runs ahead of what is earned. Each year has its own two numbers.

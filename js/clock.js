@@ -202,10 +202,13 @@ var TCM = (function () {
     }, 0);
   }
   // Leave earned by the end of a month (0-11): what is there on 1 January plus
-  // an even share per month up to the 31 December total, rounded down to the
-  // half day the way payroll shows it.
+  // an even share per month, rounded down to the half day. Like payroll, the
+  // share is cut to two decimals (25 a year is 2.08 a month, so 12 in June, not
+  // 12.5) and December makes up the difference.
   function earned(allowance, m) {
-    return Math.floor((allowance[0] + (allowance[1] - allowance[0]) * (m + 1) / 12) * 2 + 1e-9) / 2;
+    if (m === 11) return allowance[1];
+    var share = Math.floor((allowance[1] - allowance[0]) / 12 * 100 + 1e-6) / 100;
+    return Math.floor((allowance[0] + share * (m + 1)) * 2 + 1e-6) / 2;
   }
   function reasons(d) {
     var out = [];
