@@ -102,11 +102,11 @@ time off never sit below the data, however many weeks pile up.
   +0h06 instead of −3h48, and it counts even with no work: the other half
   was due. A *day off* expects nothing, so any work on it is all extra. The
   line under the month name counts the days off of the month and the year.
-- **Public holidays** — those of metropolitan France for 2027 to 2029 are days
-  off by themselves, with nothing to import. They are built in
-  (`js/clock.js`, copied from the official
-  [calendrier.api.gouv.fr](https://calendrier.api.gouv.fr/jours-feries/metropole/2027.json)),
-  so a new year means a new line there. They are counted apart from your own
+- **Public holidays** — those of metropolitan France are days off by
+  themselves from 2027 on, with nothing to import and no end date: they are
+  calculated (`holidaysOf` in `js/clock.js`) and tested against the official
+  [calendrier.api.gouv.fr](https://calendrier.api.gouv.fr/jours-feries/metropole.json)
+  list up to 2031. A change in the law means an edit there. They are counted apart from your own
   days off. Working one, such as a solidarity day? Tap it and choose **Normal
   day**.
 - **Dot on the app icon** (in *Settings*) — a dot on the home-screen icon (and in the tab title)

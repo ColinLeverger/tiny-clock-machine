@@ -288,7 +288,8 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   // Day marks {dayKey: "off"|"half"}.
   function ownMarks() { try { return TCMSync.cleanExtra({ days: JSON.parse(localStorage.getItem("tcm-days") || "{}") }).days; } catch (_) { return {}; } }
   // The same with public holidays filled in: what every calculation uses.
-  function marks() { return TCM.effectiveMarks(ownMarks()); }
+  // They have no end, so stop a year past today and the month on screen.
+  function marks() { return TCM.effectiveMarks(ownMarks(), Math.max(new Date().getFullYear(), new Date(month).getFullYear()) + 1); }
   // Everything that travels with the punches: settings and day marks.
   function getExtra() { return { settings: { target: target(), end: endHHMM(), since: since() }, days: ownMarks() }; }
   function setExtra(x) {
@@ -444,7 +445,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   }
   function monthHead(days, now) {
     var end = TCM.monthStart(month, 1), y = new Date(month).getFullYear(), m = TCM.leaveMarks(ownMarks()), all = marks();
-    var holidays = Object.keys(TCM.HOLIDAYS).filter(function (k) { var t = at(k, "00:00"), wd = new Date(t).getDay(); return all[k] === "off" && t >= month && t < end && wd % 6; }).length;
+    var holidays = Object.keys(all).filter(function (k) { var t = at(k, "00:00"), wd = new Date(t).getDay(); return TCM.holiday(k) && all[k] === "off" && t >= month && t < end && wd % 6; }).length;
     var list = days.filter(function (d) { return d.start >= month && d.start < end; });
     var ms = list.reduce(function (n, d) { return n + d.ms; }, 0), dl = TCM.delta(list, dailyMs(), now);
     var text = [TCM.fmt(ms) + " worked", dl.n ? TCM.sfmt(dl.ms) : "", plural(TCM.daysOff(m, month, end), "day") + " off (" +
@@ -471,7 +472,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
       var list = byStart[w] ? byStart[w].days : [], current = w === TCM.weekStart(now), m = TCM.leaveMarks(ownMarks()), all = marks();
       var keys = TCM.weekdays(w).concat([5, 6].map(function (i) { return TCM.dayKey(TCM.shiftDays(w, i)); }).filter(function (k) { return byKey[k] || k === goneTo || k === TCM.dayKey(now); }));
       var free = TCM.freeDays(w, list).length, off = TCM.weekdays(w).filter(function (k) { return m[k] === "off"; }).length;
-      var untouched = TCM.weekdays(w).every(function (k) { return !(byKey[k] && byKey[k].sessions.length) && (!all[k] || (TCM.HOLIDAYS[k] && all[k] === "off")); });
+      var untouched = TCM.weekdays(w).every(function (k) { return !(byKey[k] && byKey[k].sessions.length) && (!all[k] || (TCM.holiday(k) && all[k] === "off")); });
       return '<details data-w="' + w + '"' + (current ? ' class="thisweek"' : "") + (openWeeks[w] ? " open" : "") + "><summary><span>" + esc(range.formatRange(w, TCM.shiftDays(w, 6))) +
         '</span><span class="s">' + esc(weekFigures(list, w, now)) + '</span></summary><div class="weektools">' +
         (free ? '<button class="btn" id="off-' + w + '" data-weekoff="' + w + '">' + (untouched ? "Mark week off" : "Mark " + plural(free, "empty day") + " off") + "</button>" : "") +
@@ -528,7 +529,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
       return '<i' + (s.stale ? ' class="stale"' : s.open ? ' class="open"' : "") + ' style="left:' + a.toFixed(1) + '%;width:' + Math.max(0.5, b - a).toFixed(1) + '%"></i>';
     }).join("") + '<b style="left:' + pct(d.start + endMin() * 60000).toFixed(1) + '%"></b></span>';
   }
-  function markName(d) { return d.mark === "half" ? "Half day" : d.mark === "off" ? TCM.HOLIDAYS[d.key] ? "Holiday · " + TCM.HOLIDAYS[d.key] : "Day off" : ""; }
+  function markName(d) { return d.mark === "half" ? "Half day" : d.mark === "off" ? TCM.holiday(d.key) ? "Holiday · " + TCM.holiday(d.key) : "Day off" : ""; }
   // Today, spelled out. The only day whose sessions show without a tap.
   function todayHtml(d, now) {
     return '<div class="day"><div class="dayhead"><b>' + (d.sessions.length ? TCM.fmt(d.ms) : "No sessions yet today") + '</b><button class="btn" id="edit-' + d.key + '" data-edit="' + d.key + '" aria-expanded="false" aria-controls="editor-' + d.key + '">Edit</button></div>' +

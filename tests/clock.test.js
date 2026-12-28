@@ -169,13 +169,18 @@ assert.deepEqual(TCM.freeDays(offWeek, partly), ["2026-10-28","2026-10-29","2026
 assert.equal(TCM.daysOff(schedule, offWeek, TCM.shiftDays(offWeek, 7)), 1.5);
 assert.equal(TCM.daysOff(schedule, TCM.shiftDays(offWeek, 1), TCM.shiftDays(offWeek, 7)), 0.5);
 // Public holidays are days off by default, can be worked, and are not leave.
-assert.equal(Object.keys(TCM.HOLIDAYS).length, 33);
-assert.equal(TCM.effectiveMarks({})["2027-05-06"], "off");
-assert.equal(TCM.effectiveMarks({"2027-05-06":"work"})["2027-05-06"], undefined);
-assert.equal(TCM.effectiveMarks({"2027-05-06":"half"})["2027-05-06"], "half");
+// tests/holidays.json is the official list, calendrier.api.gouv.fr.
+const official = require("./holidays.json");
+const computed = Object.assign({}, ...[2027,2028,2029,2030,2031].map(TCM.holidaysOf));
+assert.deepEqual(computed, official);
+assert.equal(TCM.holiday("2035-03-26"), "Lundi de Pâques");
+assert.equal(TCM.holiday("2026-12-25"), undefined, "history before 2027 is left alone");
+assert.equal(TCM.effectiveMarks({}, 2027)["2027-05-06"], "off");
+assert.equal(TCM.effectiveMarks({"2027-05-06":"work"}, 2027)["2027-05-06"], undefined);
+assert.equal(TCM.effectiveMarks({"2027-05-06":"half"}, 2027)["2027-05-06"], "half");
 assert.deepEqual(TCM.leaveMarks({"2027-05-06":"off","2027-05-07":"off","2027-05-17":"work"}), {"2027-05-07":"off"});
 assert.equal(TCM.ownMark("2027-05-06", ""), "work");
 assert.equal(TCM.ownMark("2027-05-06", "off"), undefined);
 assert.equal(TCM.ownMark("2027-05-07", ""), undefined);
-assert.equal(TCM.expected(at(2027,5,3,0,0), at(2027,5,10,0,0), 8*H, TCM.effectiveMarks({})), 32*H);
+assert.equal(TCM.expected(at(2027,5,3,0,0), at(2027,5,10,0,0), 8*H, TCM.effectiveMarks({}, 2027)), 32*H);
 console.log("clock tests passed");

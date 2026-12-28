@@ -117,6 +117,9 @@
     click(w,"[data-weekoff='"+may3+"']"); check(Object.keys(marksOf()).join()==="2027-05-03,2027-05-04,2027-05-05,2027-05-07", "A week off skips its public holiday");
     click(w,"[data-weekclear='"+may3+"']"); check(!Object.keys(marksOf()).length && d.querySelector("#edit-2027-05-06").textContent.includes("Ascension"), "Clearing the week keeps the public holiday");
     click(w,"#mark-2027-05-06-"); check(marksOf()["2027-05-06"]==="work" && !d.querySelector("#edit-2027-05-06").textContent.includes("Ascension"), "A public holiday can be a normal day");
+    d.querySelector("#goDate").value="2050-04-11"; click(w,"#go");
+    check(d.querySelector("#edit-2050-04-11").textContent.includes("Lundi de Pâques"), "Public holidays are there in any later year");
+    d.querySelector("#goDate").value="2027-05-06"; click(w,"#go");
     click(w,"#mark-2027-05-06-off"); check(!Object.keys(marksOf()).length, "Day off restores the public holiday");
     for (var width of [320,390]) { frame.style.width=width+"px"; check(d.documentElement.scrollWidth<=w.innerWidth, "Holiday names fit at "+width+"px"); }
     click(w,"#thisMonth"); click(w,"[data-weekoff='"+new Date(2026,9,26).getTime()+"']");
