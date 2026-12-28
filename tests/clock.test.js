@@ -168,4 +168,14 @@ assert.deepEqual(TCM.freeDays(offWeek, partly), ["2026-10-28","2026-10-29","2026
 // Leave count: half days are 0.5, a marked weekend is not leave.
 assert.equal(TCM.daysOff(schedule, offWeek, TCM.shiftDays(offWeek, 7)), 1.5);
 assert.equal(TCM.daysOff(schedule, TCM.shiftDays(offWeek, 1), TCM.shiftDays(offWeek, 7)), 0.5);
+// Public holidays are days off by default, can be worked, and are not leave.
+assert.equal(Object.keys(TCM.HOLIDAYS).length, 33);
+assert.equal(TCM.effectiveMarks({})["2027-05-06"], "off");
+assert.equal(TCM.effectiveMarks({"2027-05-06":"work"})["2027-05-06"], undefined);
+assert.equal(TCM.effectiveMarks({"2027-05-06":"half"})["2027-05-06"], "half");
+assert.deepEqual(TCM.leaveMarks({"2027-05-06":"off","2027-05-07":"off","2027-05-17":"work"}), {"2027-05-07":"off"});
+assert.equal(TCM.ownMark("2027-05-06", ""), "work");
+assert.equal(TCM.ownMark("2027-05-06", "off"), undefined);
+assert.equal(TCM.ownMark("2027-05-07", ""), undefined);
+assert.equal(TCM.expected(at(2027,5,3,0,0), at(2027,5,10,0,0), 8*H, TCM.effectiveMarks({})), 32*H);
 console.log("clock tests passed");

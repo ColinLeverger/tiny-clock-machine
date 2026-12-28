@@ -286,9 +286,11 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   // The balance counts from this day on (0 = all time).
   function since() { return +localStorage.getItem("tcm-since") || 0; }
   // Day marks {dayKey: "off"|"half"}.
-  function marks() { try { return TCMSync.cleanExtra({ days: JSON.parse(localStorage.getItem("tcm-days") || "{}") }).days; } catch (_) { return {}; } }
+  function ownMarks() { try { return TCMSync.cleanExtra({ days: JSON.parse(localStorage.getItem("tcm-days") || "{}") }).days; } catch (_) { return {}; } }
+  // The same with public holidays filled in: what every calculation uses.
+  function marks() { return TCM.effectiveMarks(ownMarks()); }
   // Everything that travels with the punches: settings and day marks.
-  function getExtra() { return { settings: { target: target(), end: endHHMM(), since: since() }, days: marks() }; }
+  function getExtra() { return { settings: { target: target(), end: endHHMM(), since: since() }, days: ownMarks() }; }
   function setExtra(x) {
     var s = x.settings || {};
     if (s.target) localStorage.setItem("tcm-target", s.target);
@@ -441,11 +443,12 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     return [ms || list.some(function (d) { return d.sessions.length; }) ? TCM.fmt(ms) : "", dl.n ? TCM.sfmt(dl.ms) : "", off ? off + " off" : ""].filter(Boolean).join(" · ") || "–";
   }
   function monthHead(days, now) {
-    var end = TCM.monthStart(month, 1), y = new Date(month).getFullYear(), m = marks();
+    var end = TCM.monthStart(month, 1), y = new Date(month).getFullYear(), m = TCM.leaveMarks(ownMarks()), all = marks();
+    var holidays = Object.keys(TCM.HOLIDAYS).filter(function (k) { var t = at(k, "00:00"), wd = new Date(t).getDay(); return all[k] === "off" && t >= month && t < end && wd % 6; }).length;
     var list = days.filter(function (d) { return d.start >= month && d.start < end; });
     var ms = list.reduce(function (n, d) { return n + d.ms; }, 0), dl = TCM.delta(list, dailyMs(), now);
     var text = [TCM.fmt(ms) + " worked", dl.n ? TCM.sfmt(dl.ms) : "", plural(TCM.daysOff(m, month, end), "day") + " off (" +
-      TCM.daysOff(m, new Date(y, 0, 1).getTime(), new Date(y + 1, 0, 1).getTime()) + " in " + y + ")"].filter(Boolean).join(" · ");
+      TCM.daysOff(m, new Date(y, 0, 1).getTime(), new Date(y + 1, 0, 1).getTime()) + " in " + y + ")", holidays ? plural(holidays, "public holiday") : ""].filter(Boolean).join(" · ");
     var name = dateLabel(month, { month: "long", year: "numeric" });
     if ($("monthName").textContent !== name) $("monthName").textContent = name;
     $("monthSummary").textContent = text;
@@ -465,12 +468,13 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     document.querySelectorAll("#history details").forEach(function (d) { openWeeks[d.dataset.w] = d.open; });
     monthHead(days, now);
     $("history").innerHTML = latestFirst(TCM.monthWeeks(month), Number, now, "Upcoming weeks", function (w) {
-      var list = byStart[w] ? byStart[w].days : [], current = w === TCM.weekStart(now), m = marks();
+      var list = byStart[w] ? byStart[w].days : [], current = w === TCM.weekStart(now), m = TCM.leaveMarks(ownMarks()), all = marks();
       var keys = TCM.weekdays(w).concat([5, 6].map(function (i) { return TCM.dayKey(TCM.shiftDays(w, i)); }).filter(function (k) { return byKey[k] || k === goneTo || k === TCM.dayKey(now); }));
       var free = TCM.freeDays(w, list).length, off = TCM.weekdays(w).filter(function (k) { return m[k] === "off"; }).length;
+      var untouched = TCM.weekdays(w).every(function (k) { return !(byKey[k] && byKey[k].sessions.length) && (!all[k] || (TCM.HOLIDAYS[k] && all[k] === "off")); });
       return '<details data-w="' + w + '"' + (current ? ' class="thisweek"' : "") + (openWeeks[w] ? " open" : "") + "><summary><span>" + esc(range.formatRange(w, TCM.shiftDays(w, 6))) +
         '</span><span class="s">' + esc(weekFigures(list, w, now)) + '</span></summary><div class="weektools">' +
-        (free ? '<button class="btn" id="off-' + w + '" data-weekoff="' + w + '">' + (free === 5 ? "Mark week off" : "Mark " + plural(free, "empty day") + " off") + "</button>" : "") +
+        (free ? '<button class="btn" id="off-' + w + '" data-weekoff="' + w + '">' + (untouched ? "Mark week off" : "Mark " + plural(free, "empty day") + " off") + "</button>" : "") +
         (off ? '<button class="btn" id="clear-' + w + '" data-weekclear="' + w + '">Clear ' + plural(off, "day") + " off</button>" : "") + "</div>" +
         latestFirst(keys, function (k) { return at(k, "00:00"); }, now, "Later this week", function (k) { return dayRow(byKey[k] || emptyDay(k), now); }) + "</details>";
     });
@@ -524,7 +528,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
       return '<i' + (s.stale ? ' class="stale"' : s.open ? ' class="open"' : "") + ' style="left:' + a.toFixed(1) + '%;width:' + Math.max(0.5, b - a).toFixed(1) + '%"></i>';
     }).join("") + '<b style="left:' + pct(d.start + endMin() * 60000).toFixed(1) + '%"></b></span>';
   }
-  function markName(d) { return d.mark === "half" ? "Half day" : d.mark === "off" ? "Day off" : ""; }
+  function markName(d) { return d.mark === "half" ? "Half day" : d.mark === "off" ? TCM.HOLIDAYS[d.key] ? "Holiday · " + TCM.HOLIDAYS[d.key] : "Day off" : ""; }
   // Today, spelled out. The only day whose sessions show without a tap.
   function todayHtml(d, now) {
     return '<div class="day"><div class="dayhead"><b>' + (d.sessions.length ? TCM.fmt(d.ms) : "No sessions yet today") + '</b><button class="btn" id="edit-' + d.key + '" data-edit="' + d.key + '" aria-expanded="false" aria-controls="editor-' + d.key + '">Edit</button></div>' +
@@ -672,13 +676,13 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   $("go").onclick = function () { if ($("goDate").value) goTo($("goDate").value); };
   // Set or clear ("") the same mark on some days; returns the way back.
   function setMarks(days, kind) {
-    var m = marks(), before = days.map(function (d) { return m[d]; });
+    var m = ownMarks(), before = days.map(function (d) { return m[d]; });
     function write(value) {
-      var now = marks();
+      var now = ownMarks();
       days.forEach(function (d, i) { var v = value(i); if (v) now[d] = v; else delete now[d]; });
       localStorage.setItem("tcm-days", JSON.stringify(now));
     }
-    write(function () { return kind; }); save();
+    write(function (i) { return TCM.ownMark(days[i], kind); }); save();
     return function () { write(function (i) { return before[i]; }); };
   }
   document.querySelector("main").addEventListener("click", function (e) {
@@ -697,7 +701,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
       days = TCM.freeDays(+d.weekoff, TCM.days(events, Date.now(), marks()));
       toast(plural(days.length, "day") + " marked off", setMarks(days, "off"));
     } else {
-      var m = marks(); days = TCM.weekdays(+d.weekclear).filter(function (k) { return m[k] === "off"; });
+      var m = TCM.leaveMarks(ownMarks()); days = TCM.weekdays(+d.weekclear).filter(function (k) { return m[k] === "off"; });
       toast(plural(days.length, "day") + " off cleared", setMarks(days, ""));
     }
   });
@@ -716,7 +720,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   // One row per day, hours as decimals so a spreadsheet can sum them.
   $("exportCsv").onclick = function () {
     var now = Date.now(), h = function (ms) { return (ms / H).toFixed(2); };
-    var rows = TCM.days(events, now, marks()).reverse().map(function (d) {
+    var rows = TCM.days(events, now, marks()).filter(function (d) { return d.start <= now || ownMarks()[d.key]; }).reverse().map(function (d) {
       var f = d.sessions[0], l = d.sessions[d.sessions.length - 1], dl = TCM.delta([d], dailyMs(), now);
       return [d.key, d.mark || "", f && f.start != null ? TCM.hhmm(f.start) : "", l && l.end != null ? TCM.hhmm(l.end) : "",
         h(d.breaks), h(d.ms), dl.n ? h(dl.ms) : "", TCM.reasons(d).join("; "), d.sessions.some(function (s) { return s.origins.some(function (v) { return !v; }); }) ? "unknown" : [].concat.apply([], d.sessions.map(function (s) { return s.origins; })).filter(function (v, i, a) { return a.indexOf(v) === i; }).join("; ")].join(",");

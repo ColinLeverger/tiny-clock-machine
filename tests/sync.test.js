@@ -128,6 +128,7 @@ const sync = TCMSync.create({ getEvents: () => events, setEvents: l => { events 
   await sync.start();
   assert.equal(extra.settings.target, 40); assert.deepEqual(extra.days, {});
   // junk in the file is dropped, a bare list still parses
+  assert.deepEqual(TCMSync.parse(JSON.stringify({ events: [], days: { "2027-05-06": "work" } })).extra.days, { "2027-05-06": "work" });
   assert.deepEqual(TCMSync.parse(JSON.stringify({ events: [], settings: { target: -1, end: "25h" }, days: { "nope": "off", "2026-10-08": "sick" } })).extra, { settings: {}, days: {} });
   assert.deepEqual(TCMSync.parse("[]"), { events: [], extra: { settings: {}, days: {} } });
   assert.throws(() => TCMSync.parse('{"nope":1}'), /not a punch log/);

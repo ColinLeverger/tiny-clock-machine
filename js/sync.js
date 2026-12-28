@@ -37,14 +37,15 @@ var TCMSync = (function (root) {
     return union(kept, local.filter(function (e) { return !inBase[e.k + e.t] || (inRemote[e.k + e.t] && [e.source, !!e.reviewed].join(":") !== baseSource[e.k + e.t]); }));
   }
   // What travels with the punches: settings {target, end, since} and day
-  // marks {dayKey: "off"|"half"}. Anything odd is dropped.
+  // marks {dayKey: "off"|"half"|"work"} ("work" = a public holiday worked as a
+  // normal day). Anything odd is dropped.
   function cleanExtra(x) {
     x = x || {};
     var s = x.settings || {}, d = x.days || {}, out = { settings: {}, days: {} };
     if (s.target > 0) out.settings.target = +s.target;
     if (/^\d\d:\d\d$/.test(s.end)) out.settings.end = s.end;
     if (s.since >= 0) out.settings.since = +s.since;
-    Object.keys(d).forEach(function (k) { if (/^\d{4}-\d\d-\d\d$/.test(k) && (d[k] === "off" || d[k] === "half")) out.days[k] = d[k]; });
+    Object.keys(d).forEach(function (k) { if (/^\d{4}-\d\d-\d\d$/.test(k) && (d[k] === "off" || d[k] === "half" || d[k] === "work")) out.days[k] = d[k]; });
     return out;
   }
   // Per key, b wins. ponytail: no history for settings and marks, so a mark

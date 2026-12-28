@@ -102,6 +102,13 @@ time off never sit below the data, however many weeks pile up.
   +0h06 instead of −3h48, and it counts even with no work: the other half
   was due. A *day off* expects nothing, so any work on it is all extra. The
   line under the month name counts the days off of the month and the year.
+- **Public holidays** — those of metropolitan France for 2027 to 2029 are days
+  off by themselves, with nothing to import. They are built in
+  (`js/clock.js`, copied from the official
+  [calendrier.api.gouv.fr](https://calendrier.api.gouv.fr/jours-feries/metropole/2027.json)),
+  so a new year means a new line there. They are counted apart from your own
+  days off. Working one, such as a solidarity day? Tap it and choose **Normal
+  day**.
 - **Dot on the app icon** (in *Settings*) — a dot on the home-screen icon (and in the tab title)
   while you are clocked in, so a glance at the phone at 21:00 says you
   forgot. Installed app only; iOS and Android draw it once you allow
@@ -120,7 +127,7 @@ time off never sit below the data, however many weeks pile up.
   *No break?*, since that is nearly always a forgotten lunch.
 - **⇅ Export / import** — JSON is everything: `{ "events": [{ "k": "in"|"out",
   "t": ms, "source": "recorded" }], "settings": { "target", "end", "since" }, "days": { "YYYY-MM-DD":
-  "off"|"half" } }`. Import merges and de-duplicates, it never wipes what is
+  "off"|"half"|"work" } }`. Import merges and de-duplicates, it never wipes what is
   already there; an older export that is a bare list still imports. CSV is
   one row per day (date, mark, first in, last out, break, worked, vs target)
   with hours as decimals, review flags and punch origins, for a spreadsheet.

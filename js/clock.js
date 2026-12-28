@@ -136,6 +136,30 @@ var TCM = (function () {
 
   // Calendar arithmetic preserves local midnight and wall time across DST.
   function shiftDays(t, n) { var d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); }
+  // Public holidays, metropolitan France, 2027-2029. Copied on 2026-12-28 from
+  // https://calendrier.api.gouv.fr/jours-feries/metropole/<year>.json
+  // ponytail: a fixed table keeps the app offline; add a line per new year.
+  var HOLIDAYS = {
+    "2027-01-01": "1er janvier", "2027-03-29": "Lundi de Pâques", "2027-05-01": "1er mai", "2027-05-06": "Ascension", "2027-05-08": "8 mai", "2027-05-17": "Lundi de Pentecôte", "2027-07-14": "14 juillet", "2027-08-15": "Assomption", "2027-11-01": "Toussaint", "2027-11-11": "11 novembre", "2027-12-25": "Jour de Noël",
+    "2028-01-01": "1er janvier", "2028-04-17": "Lundi de Pâques", "2028-05-01": "1er mai", "2028-05-08": "8 mai", "2028-05-25": "Ascension", "2028-06-05": "Lundi de Pentecôte", "2028-07-14": "14 juillet", "2028-08-15": "Assomption", "2028-11-01": "Toussaint", "2028-11-11": "11 novembre", "2028-12-25": "Jour de Noël",
+    "2029-01-01": "1er janvier", "2029-04-02": "Lundi de Pâques", "2029-05-01": "1er mai", "2029-05-08": "8 mai", "2029-05-10": "Ascension", "2029-05-21": "Lundi de Pentecôte", "2029-07-14": "14 juillet", "2029-08-15": "Assomption", "2029-11-01": "Toussaint", "2029-11-11": "11 novembre", "2029-12-25": "Jour de Noël"
+  };
+  // Marks as they count: a public holiday is a day off unless the user said
+  // otherwise ("work" = a normal day after all).
+  function effectiveMarks(own) {
+    var out = {};
+    Object.keys(HOLIDAYS).forEach(function (k) { out[k] = "off"; });
+    Object.keys(own).forEach(function (k) { if (own[k] === "work") delete out[k]; else out[k] = own[k]; });
+    return out;
+  }
+  // The user's own leave: their marks, less public holidays.
+  function leaveMarks(own) {
+    var out = {};
+    Object.keys(own).forEach(function (k) { if (own[k] === "half" || (own[k] === "off" && !HOLIDAYS[k])) out[k] = own[k]; });
+    return out;
+  }
+  // What to store for a choice on a day; undefined = nothing, the default.
+  function ownMark(key, kind) { return HOLIDAYS[key] ? (kind === "off" ? undefined : kind || "work") : kind || undefined; }
   function monthStart(t, n) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth() + (n || 0), 1).getTime(); }
   // Every Monday whose week touches the month of t, oldest first. A week
   // across two months belongs to both.
@@ -218,6 +242,6 @@ var TCM = (function () {
   }
 
   return { DAY: DAY, END: END, LUNCH_OUT: LUNCH_OUT, LUNCH_IN: LUNCH_IN, dayKey: dayKey, dayStart: dayStart, weekStart: weekStart, fmt: fmt, sfmt: sfmt, hhmm: hhmm,
-    shiftDays: shiftDays, monthStart: monthStart, monthWeeks: monthWeeks, weekdays: weekdays, freeDays: freeDays, daysOff: daysOff, reasons: reasons, statistics: statistics, weeklyReview: weeklyReview, expected: expected, sessions: sessions, days: days, weeks: weeks, delta: delta, clockedIn: clockedIn, punch: punch };
+    shiftDays: shiftDays, monthStart: monthStart, monthWeeks: monthWeeks, weekdays: weekdays, freeDays: freeDays, daysOff: daysOff, HOLIDAYS: HOLIDAYS, effectiveMarks: effectiveMarks, leaveMarks: leaveMarks, ownMark: ownMark, reasons: reasons, statistics: statistics, weeklyReview: weeklyReview, expected: expected, sessions: sessions, days: days, weeks: weeks, delta: delta, clockedIn: clockedIn, punch: punch };
 })();
 if (typeof module !== "undefined") module.exports = TCM;
