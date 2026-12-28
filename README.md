@@ -106,7 +106,9 @@ time off never sit below the data, however many weeks pile up.
   January and the total by 31 December, both before taking any. The difference
   is earned evenly each month (a share cut to two decimals, as payroll does)
   and rounded down to the half day; the preview
-  shows every month, to check against a payslip. *History* then shows, under
+  shows every month, to check against a payslip. The **Days off left** tile
+  on *Today* shows what is left at the end of this month and of December (next
+  year's, until a first allowance starts). *History* shows, under
   the month, the days left at its end, and warns when what is planned
   runs ahead of what is earned. Each year has its own two numbers.
 - **Public holidays** — those of metropolitan France are days off by

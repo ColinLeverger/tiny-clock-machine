@@ -58,6 +58,7 @@ button,.btn,summary{touch-action:manipulation}
 .sess .x[data-del]{color:var(--danger-text)}
 .editor-note{margin:.3rem 0 .6rem;font-size:.85rem;color:var(--muted)}
 .tile{min-width:0;text-align:left}
+#leaveTile{grid-column:1/-1}
 button.tile{cursor:pointer;width:100%;font:inherit;color:inherit}
 .tile .k,.tile .v,.tile .s{display:block}
 .tile .s{overflow-wrap:anywhere}
@@ -419,7 +420,8 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     if (refreshHistory !== false || !document.activeElement.closest("#tiles")) $("tiles").innerHTML = [
       tile("This week", thisWeek ? TCM.fmt(thisWeek.ms) : "0h00", "of " + TCM.fmt(TCM.expected(TCM.weekStart(now), TCM.shiftDays(TCM.weekStart(now), 7), daily, marks())) + (wDelta.n ? " · " + TCM.sfmt(wDelta.ms) + " so far" : ""), ' id="weekTile" data-view="history"'),
       tile("Balance", TCM.sfmt(balance.ms), (from ? "since " + shortDate(from) : "all time"),
-        ' id="balance" data-view="settings"')
+        ' id="balance" data-view="settings"'),
+      leaveTile(now)
     ].join("");
     [["target", target()], ["dayEnd", endHHMM()], ["sinceDate", from ? TCM.dayKey(from) : ""]].forEach(function (f) { if ($(f[0]) !== document.activeElement) $(f[0]).value = f[1]; });
     $("sinceClear").hidden = !from;
@@ -473,13 +475,24 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     monthLeave(y, m);
     $("thisMonth").hidden = month === TCM.monthStart(now);
   }
+  function leaveLeft(y, i, m) { return TCM.earned(allowance(y), i) - TCM.daysOff(m, new Date(y, 0, 1).getTime(), new Date(y, i + 1, 1).getTime()); }
+  // Days left at the end of this month; before a first allowance starts, those
+  // of next January.
+  function leaveTile(now) {
+    var d = new Date(now), y = d.getFullYear(), i = d.getMonth(), m = TCM.leaveMarks(ownMarks());
+    if (!allowance(y) && allowance(y + 1)) { y++; i = 0; }
+    if (!allowance(y)) return tile("Days off left", "–", "enter your yearly days in Settings", ' id="leaveTile" data-view="settings"');
+    function end(k) { return dateLabel(new Date(y, k, 1), y === d.getFullYear() ? { month: "long" } : { month: "long", year: "numeric" }); }
+    return tile("Days off left", leaveLeft(y, i, m), "end of " + end(i) + (i < 11 ? " · " + leaveLeft(y, 11, m) + " by the end of " + dateLabel(new Date(y, 11, 1), { month: "long" }) : ""),
+      ' id="leaveTile" data-view="history" data-month="' + new Date(y, i, 1).getTime() + '"');
+  }
   // Leave earned by the end of the month on screen, less what is taken or
   // planned up to then; warns when a later month would run short.
   function monthLeave(y, m) {
-    var a = allowance(y), el = $("monthLeave"), mm = new Date(month).getMonth(), jan = new Date(y, 0, 1).getTime();
+    var a = allowance(y), el = $("monthLeave"), mm = new Date(month).getMonth();
     el.hidden = !a;
     if (!a) return;
-    function left(i) { return TCM.earned(a, i) - TCM.daysOff(m, jan, new Date(y, i + 1, 1).getTime()); }
+    function left(i) { return leaveLeft(y, i, m); }
     function name(i) { return dateLabel(new Date(y, i, 1), { month: "long" }); }
     var short = mm; while (short < 12 && left(short) >= 0) short++;
     el.innerHTML = "<b>" + plural(left(mm), "day") + " left</b> end of " + esc(name(mm)) + " (" + TCM.earned(a, mm) + " earned, " + (TCM.earned(a, mm) - left(mm)) + " used)" +
@@ -743,6 +756,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     if (!el) return;
     if (d.view) {
       if (el.id === "weekTile") { setMonth(TCM.monthStart(Date.now())); $("history").querySelector(".thisweek").open = true; }
+      if (d.month) setMonth(+d.month);
       showView(d.view);
     }
     else if (d.add) {

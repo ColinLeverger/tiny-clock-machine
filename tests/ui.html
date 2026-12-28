@@ -119,10 +119,14 @@
     click(w,"#mark-2027-05-06-"); check(marksOf()["2027-05-06"]==="work" && !d.querySelector("#edit-2027-05-06").textContent.includes("Ascension"), "A public holiday can be a normal day");
     function setLeave(a,b) { [["#leaveStart",a],["#leaveEnd",b]].forEach(f=>{var el=d.querySelector(f[0]);el.value=f[1];el.dispatchEvent(new w.Event("change",{bubbles:true}));}); }
     var leaveYear=d.querySelector("#leaveYear"); leaveYear.value="2027"; leaveYear.dispatchEvent(new w.Event("change",{bubbles:true}));
-    check(d.querySelector("#monthLeave").hidden, "No allowance, no leave balance");
+    var leaveTile=()=>d.querySelector("#leaveTile").textContent;
+    check(d.querySelector("#monthLeave").hidden && leaveTile().includes("Settings"), "No allowance: no leave balance, the tile points to Settings");
     setLeave("0","24"); click(w,"[data-weekoff='"+may3+"']");
     var leaveText=()=>d.querySelector("#monthLeave").textContent;
     check(leaveText().includes("6 days left") && leaveText().includes("10 earned, 4 used") && leaveText().includes("20 by the end"), "The month shows the leave left: " + leaveText());
+    check(leaveTile().includes("left2end of January 2027") && leaveTile().includes("20 by the end of December"), "Today shows next year's leave until it starts: " + leaveTile());
+    click(w,"#leaveTile"); check(!d.querySelector("#view-history").hidden && d.querySelector("#monthName").textContent.includes("January 2027"), "The leave tile opens its month");
+    d.querySelector("#goDate").value="2027-05-04"; click(w,"#go");
     setLeave("0","6"); check(leaveText().includes("1.5 days short"), "Overspent leave is flagged: " + leaveText());
     setLeave("",""); check(d.querySelector("#monthLeave").hidden, "Emptying the allowance hides the balance");
     click(w,"[data-weekclear='"+may3+"']");
