@@ -124,7 +124,11 @@ var TCM = (function () {
   // The first press of the day after 14:00 means the whole day went
   // unpunched: record a typical day (09:00-12:00, 14:00-now) so that press is
   // the evening clock-out, then fix the times in the history if they were off.
-  function punch(events, now, endMin) {
+  // `want` ("in" | "out") comes from an automation: it records only a real
+  // change, never a typical day, so a repeated trigger is harmless.
+  function punch(events, now, endMin, want) {
+    if (want && (want === "in") === clockedIn(events, now)) return [];
+    if (want === "in") return [{ k: "in", t: now, source: "recorded" }];
     var end = Math.min(now, atMin(now, endMin == null ? END : endMin));
     if (clockedIn(events, now)) return [{ k: "out", t: lastEvent(events).t < end ? end : now, source: lastEvent(events).t < end && end < now ? "capped" : "recorded" }];
     var today = dayKey(now);
@@ -197,6 +201,12 @@ var TCM = (function () {
       return t < start || t >= end || wd === 0 || wd === 6 ? n : n + (marks[k] === "half" ? 0.5 : 1);
     }, 0);
   }
+  // Leave earned by the end of a month (0-11): what is there on 1 January plus
+  // an even share per month up to the 31 December total, rounded down to the
+  // half day the way payroll shows it.
+  function earned(allowance, m) {
+    return Math.floor((allowance[0] + (allowance[1] - allowance[0]) * (m + 1) / 12) * 2 + 1e-9) / 2;
+  }
   function reasons(d) {
     var out = [];
     if (d.stale) out.push("Missing clock-out");
@@ -255,6 +265,6 @@ var TCM = (function () {
   }
 
   return { DAY: DAY, END: END, LUNCH_OUT: LUNCH_OUT, LUNCH_IN: LUNCH_IN, dayKey: dayKey, dayStart: dayStart, weekStart: weekStart, fmt: fmt, sfmt: sfmt, hhmm: hhmm,
-    shiftDays: shiftDays, monthStart: monthStart, monthWeeks: monthWeeks, weekdays: weekdays, freeDays: freeDays, daysOff: daysOff, holidaysOf: holidaysOf, holiday: holiday, effectiveMarks: effectiveMarks, leaveMarks: leaveMarks, ownMark: ownMark, reasons: reasons, statistics: statistics, weeklyReview: weeklyReview, expected: expected, sessions: sessions, days: days, weeks: weeks, delta: delta, clockedIn: clockedIn, punch: punch };
+    shiftDays: shiftDays, monthStart: monthStart, monthWeeks: monthWeeks, weekdays: weekdays, freeDays: freeDays, daysOff: daysOff, earned: earned, holidaysOf: holidaysOf, holiday: holiday, effectiveMarks: effectiveMarks, leaveMarks: leaveMarks, ownMark: ownMark, reasons: reasons, statistics: statistics, weeklyReview: weeklyReview, expected: expected, sessions: sessions, days: days, weeks: weeks, delta: delta, clockedIn: clockedIn, punch: punch };
 })();
 if (typeof module !== "undefined") module.exports = TCM;

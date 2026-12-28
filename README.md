@@ -102,6 +102,12 @@ time off never sit below the data, however many weeks pile up.
   +0h06 instead of −3h48, and it counts even with no work: the other half
   was due. A *day off* expects nothing, so any work on it is all extra. The
   line under the month name counts the days off of the month and the year.
+- **Days off left** — in *Settings → Days off*, enter the days you have on 1
+  January and the total by 31 December, both before taking any. The difference
+  is earned evenly each month and rounded down to the half day; the preview
+  shows every month, to check against a payslip. *History* then shows, under
+  the month, the days left at its end, and warns when what is planned
+  runs ahead of what is earned. Each year has its own two numbers.
 - **Public holidays** — those of metropolitan France are days off by
   themselves from 2027 on, with nothing to import and no end date: they are
   calculated (`holidaysOf` in `js/clock.js`) and tested against the official
@@ -126,7 +132,8 @@ time off never sit below the data, however many weeks pile up.
   counter refresh. A day of more than six hours with no break is flagged
   *No break?*, since that is nearly always a forgotten lunch.
 - **⇅ Export / import** — JSON is everything: `{ "events": [{ "k": "in"|"out",
-  "t": ms, "source": "recorded" }], "settings": { "target", "end", "since" }, "days": { "YYYY-MM-DD":
+  "t": ms, "source": "recorded" }], "settings": { "target", "end", "since",
+  "leave2027": [first, last] }, "days": { "YYYY-MM-DD":
   "off"|"half"|"work" } }`. Import merges and de-duplicates, it never wipes what is
   already there; an older export that is a bare list still imports. CSV is
   one row per day (date, mark, first in, last out, break, worked, vs target)
@@ -150,6 +157,19 @@ minute is treated as a double tap and ignored. The tab shows the result for
 a second, pushes the backup, then **closes itself** — in Chromium browsers
 (Brave, Chrome, Edge) and Firefox, which let a page close a tab that has no
 history; Safari keeps it open.
+
+**Arriving and leaving.** `?punch` toggles, so an automation that fires twice
+would undo itself. Use the two one-way links instead; they record nothing when
+you are already in, or already out:
+
+    https://colinleverger.github.io/tiny-clock-machine/?punch=in
+    https://colinleverger.github.io/tiny-clock-machine/?punch=out
+
+On an iPhone: *Shortcuts → Automation → Arrive*, choose the workplace, then
+*Open URLs* with the first link; the same with *Leave* and the second one. iOS
+may ask for a confirmation, and opening a page needs an unlocked phone. A
+`?punch=out` never records a typical day, so passing by on a day off leaves no
+trace; lunch stays manual if you do not leave the building.
 
 Which browser opens the URL is a phone setting, not the app's: the tag and
 *Open URLs* use the **default browser** (Settings → your browser → Default
@@ -191,9 +211,9 @@ the two copies are merged three ways against the copy this device last
 pushed: punches added on either side are kept, a punch deleted or moved on
 one side stays deleted or moved, and the merge is pushed. If both devices
 moved the same punch, both times are kept and the extra one shows up as an
-open or orphan row to fix by hand. Settings and day marks have no history:
-on a refused push this device's values win per key, otherwise the copy taken
-from GitHub wins. **⬆ Push** (overwrite GitHub with this
+open or orphan row to fix by hand. Settings and day marks are
+merged the same way, key by key: a day off cleared on one device stays
+cleared, and if both changed the same key, this device wins. **⬆ Push** (overwrite GitHub with this
 device) and **⬇ Pull** (replace this device with GitHub) stay for the rare
 case where the retry is refused too. When a push has been failing for a
 day, or never worked, a warning appears under the button with GitHub's

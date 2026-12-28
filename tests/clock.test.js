@@ -183,4 +183,14 @@ assert.equal(TCM.ownMark("2027-05-06", ""), "work");
 assert.equal(TCM.ownMark("2027-05-06", "off"), undefined);
 assert.equal(TCM.ownMark("2027-05-07", ""), undefined);
 assert.equal(TCM.expected(at(2027,5,3,0,0), at(2027,5,10,0,0), 8*H, TCM.effectiveMarks({}, 2027)), 32*H);
+// Automations: "in" and "out" record a real change only, never a typical day.
+const auto = at(2026,10,30,15,0), inside = [{k:"in",t:at(2026,10,30,9,0)}];
+assert.deepEqual(TCM.punch([], auto, undefined, "in"), [{k:"in",t:auto,source:"recorded"}]);
+assert.deepEqual(TCM.punch(inside, auto, undefined, "in"), []);
+assert.deepEqual(TCM.punch([], auto, undefined, "out"), []);
+assert.deepEqual(TCM.punch(inside, auto, undefined, "out"), [{k:"out",t:auto,source:"recorded"}]);
+assert.deepEqual(TCM.punch([{k:"in",t:at(2026,10,29,9,0)}], auto, undefined, "out"), [], "yesterday's open session is left for review");
+// Leave: an even share per month, rounded down to the half day.
+assert.deepEqual([0,1,2,5,11].map(m => TCM.earned([0, 25], m)), [2, 4, 6, 12.5, 25]);
+assert.equal(TCM.earned([3, 3], 6), 3);
 console.log("clock tests passed");

@@ -133,7 +133,8 @@ body:not([data-view=today]) .tabs{margin-top:0}
 .pager{display:flex;align-items:center;gap:.5rem}
 .pager h2{flex:1;text-align:center;margin:0;font-size:1.1rem;text-transform:none;letter-spacing:0;color:var(--ink)}
 .pager .btn{min-width:44px}
-#monthSummary{text-align:center;margin:.5rem 0 .8rem}
+#monthSummary,#monthLeave{text-align:center;margin:.5rem 0 .8rem}
+#monthSummary:has(+#monthLeave:not([hidden])){margin-bottom:0}
 .jump{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:center;margin:1rem 0}
 .jump input,.setting input{border:1px solid var(--line2);border-radius:7px;padding:.35rem .5rem;background:var(--panel);max-width:100%}
 .thisweek>summary>span:first-child{color:var(--accent)}
@@ -193,6 +194,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
       <button class="btn" id="nextMonth" aria-label="Next month">›</button>
     </div>
     <p id="monthSummary" class="muted small"></p>
+    <p id="monthLeave" class="small" hidden></p>
     <div id="history"></div>
     <div class="jump">
       <label for="goDate">Go to date</label> <input type="date" id="goDate"> <button class="btn" id="go">Go</button>
@@ -228,6 +230,14 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
       <div class="setting"><label for="sinceDate">Count balance from</label><span><input type="date" id="sinceDate"> <button class="btn" id="sinceClear">All time</button></span>
         <p class="muted small">Earlier days stay in the history.</p></div>
       <div class="setting" id="badgeRow" hidden><span>Dot on the app icon while clocked in</span><button class="btn" id="badge">Allow</button></div>
+  </div>
+  <h2>Days off</h2>
+  <div class="panel">
+      <div class="setting"><label for="leaveYear">Year</label><select id="leaveYear" class="btn"></select></div>
+      <div class="setting"><label for="leaveStart">Days on 1 January</label><input type="number" id="leaveStart" min="0" max="99" step="0.5" inputmode="decimal"></div>
+      <div class="setting"><label for="leaveEnd">Total by 31 December</label><input type="number" id="leaveEnd" min="0" max="99" step="0.5" inputmode="decimal">
+        <p class="muted small">Before taking any. The difference is earned evenly each month, rounded down to the half day. Leave both empty to switch this off.</p>
+        <p class="small" id="leavePreview"></p></div>
   </div>
   <h2>Data</h2>
   <details class="box">
@@ -290,13 +300,19 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   // The same with public holidays filled in: what every calculation uses.
   // They have no end, so stop a year past today and the month on screen.
   function marks() { return TCM.effectiveMarks(ownMarks(), Math.max(new Date().getFullYear(), new Date(month).getFullYear()) + 1); }
+  // Leave allowances {leaveYYYY: [days on 1 January, total by 31 December]}.
+  function allowances() { try { return TCMSync.cleanExtra({ settings: JSON.parse(localStorage.getItem("tcm-leave") || "{}") }).settings; } catch (_) { return {}; } }
+  function allowance(y) { var a = allowances()["leave" + y]; return a && a.length ? a : null; }
   // Everything that travels with the punches: settings and day marks.
-  function getExtra() { return { settings: { target: target(), end: endHHMM(), since: since() }, days: ownMarks() }; }
+  function getExtra() { return { settings: Object.assign({ target: target(), end: endHHMM(), since: since() }, allowances()), days: ownMarks() }; }
   function setExtra(x) {
     var s = x.settings || {};
     if (s.target) localStorage.setItem("tcm-target", s.target);
     if (s.end) localStorage.setItem("tcm-end", s.end);
     if (s.since != null) { if (s.since) localStorage.setItem("tcm-since", s.since); else localStorage.removeItem("tcm-since"); }
+    var leave = allowances();
+    Object.keys(s).forEach(function (k) { if (/^leave/.test(k)) leave[k] = s[k]; });
+    localStorage.setItem("tcm-leave", JSON.stringify(leave));
     localStorage.setItem("tcm-days", JSON.stringify(x.days || {}));
     render();
   }
@@ -407,6 +423,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     ].join("");
     [["target", target()], ["dayEnd", endHHMM()], ["sinceDate", from ? TCM.dayKey(from) : ""]].forEach(function (f) { if ($(f[0]) !== document.activeElement) $(f[0]).value = f[1]; });
     $("sinceClear").hidden = !from;
+    if (refreshHistory !== false && !/^leave/.test(focusId)) leaveForm();
 
     renderInsights(days, weeks, now, refreshHistory);
 
@@ -453,7 +470,26 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     var name = dateLabel(month, { month: "long", year: "numeric" });
     if ($("monthName").textContent !== name) $("monthName").textContent = name;
     $("monthSummary").textContent = text;
+    monthLeave(y, m);
     $("thisMonth").hidden = month === TCM.monthStart(now);
+  }
+  // Leave earned by the end of the month on screen, less what is taken or
+  // planned up to then; warns when a later month would run short.
+  function monthLeave(y, m) {
+    var a = allowance(y), el = $("monthLeave"), mm = new Date(month).getMonth(), jan = new Date(y, 0, 1).getTime();
+    el.hidden = !a;
+    if (!a) return;
+    function left(i) { return TCM.earned(a, i) - TCM.daysOff(m, jan, new Date(y, i + 1, 1).getTime()); }
+    function name(i) { return dateLabel(new Date(y, i, 1), { month: "long" }); }
+    var short = mm; while (short < 12 && left(short) >= 0) short++;
+    el.innerHTML = "<b>" + plural(left(mm), "day") + " left</b> end of " + esc(name(mm)) + " (" + TCM.earned(a, mm) + " earned, " + (TCM.earned(a, mm) - left(mm)) + " used)" +
+      (mm < 11 ? " · " + left(11) + " by the end of " + esc(name(11)) : "") +
+      (short < 12 ? '<br><span class="warn">⚠ ' + plural(-left(short), "day") + " short at the end of " + esc(name(short)) + "</span>" : "");
+  }
+  function leaveForm() {
+    var y = $("leaveYear").value, a = allowance(y);
+    $("leaveStart").value = a ? a[0] : ""; $("leaveEnd").value = a ? a[1] : "";
+    $("leavePreview").textContent = a ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return dateLabel(new Date(y, i, 1), { month: "short" }) + " " + TCM.earned(a, i); }).join(" · ") : "Not set: the history then only counts the days you take.";
   }
   // Latest first, so today leads; what has not started yet follows in calendar
   // order under a label, not on top as a block of empty rows.
@@ -623,8 +659,9 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   // One press, undoable for a few seconds: a mis-tap or the four-event
   // typical-day fill comes back out in one tap instead of history edits.
   var undo = null, toastTimer = null;
-  function punch(now) {
-    var added = TCM.punch(events, now, endMin());
+  function punch(now, want) {
+    var added = TCM.punch(events, now, endMin(), want);
+    if (!added.length) return toast(want === "in" ? "Already clocked in, nothing recorded" : "Not clocked in, nothing recorded");
     events.push.apply(events, added);
     save();
     var last = added[added.length - 1];
@@ -633,7 +670,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   }
   function remove(list) { list.forEach(function (e) { var i = find(e.k, e.t); if (i >= 0) events.splice(i, 1); }); }
   function toast(text, onUndo) {
-    $("toastText").textContent = text; undo = onUndo; $("toast").hidden = false;
+    $("toastText").textContent = text; undo = onUndo; $("undo").hidden = !onUndo; $("toast").hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 10000);
   }
   function hideToast() { undo = null; $("toast").hidden = true; }
@@ -665,6 +702,21 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     toast("Session deleted", function () { gone.forEach(function (e) { if (find(e.k, e.t) < 0) events.push(e); }); });
   });
   $("sinceDate").onchange = function () { if (this.value) localStorage.setItem("tcm-since", at(this.value, "00:00")); else localStorage.removeItem("tcm-since"); save(); };
+  // December is when next year gets planned.
+  (function (d) {
+    var y = d.getFullYear();
+    $("leaveYear").innerHTML = [y, y + 1].map(function (v) { return "<option>" + v + "</option>"; }).join("");
+    $("leaveYear").value = d.getMonth() === 11 ? y + 1 : y;
+  })(new Date());
+  $("leaveYear").onchange = leaveForm;
+  $("leaveStart").onchange = $("leaveEnd").onchange = function () {
+    var a = $("leaveStart").value, b = $("leaveEnd").value, all = allowances();
+    if (!a !== !b) return; // half filled in
+    if (a && +b < +a) { $("leavePreview").textContent = "The December total cannot be lower than the January one."; return; }
+    all["leave" + $("leaveYear").value] = a ? [+a, +b] : [];
+    localStorage.setItem("tcm-leave", JSON.stringify(all));
+    save(); leaveForm();
+  };
   $("sinceClear").onclick = function () { localStorage.removeItem("tcm-since"); save(); };
   $("target").onchange = function () { localStorage.setItem("tcm-target", this.value); save(); };
   $("dayEnd").onchange = function () { if (this.value) localStorage.setItem("tcm-end", this.value); else localStorage.removeItem("tcm-end"); save(); };
@@ -753,14 +805,16 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
   };
   $("syncOff").onclick = function () { if (confirm("Disconnect GitHub backup? The repo keeps its copy.")) sync.disconnect(); };
   // ?punch in the URL presses the button on open: NFC tag, iOS Shortcut, app
-  // shortcut. After the GitHub refresh, so another device's punches count.
-  var fromUrl = new URLSearchParams(location.search).has("punch");
+  // shortcut. ?punch=in and ?punch=out only ever go that way, for automations
+  // that may fire twice. After the GitHub refresh, so another device's punches count.
+  var params = new URLSearchParams(location.search), fromUrl = params.has("punch");
+  var want = /^(in|out)$/.test(params.get("punch")) ? params.get("punch") : undefined;
   Promise.resolve(sync.start()).then(function () {
     if (!fromUrl) return;
     history.replaceState(null, "", location.pathname);
     var t0 = Date.now();
     // ponytail: a second open within a minute is a double tap, not an undo.
-    if (!events.some(function (e) { return Math.abs(t0 - e.t) < 60000; })) punch(t0);
+    if (want || !events.some(function (e) { return Math.abs(t0 - e.t) < 60000; })) punch(t0, want);
     // The tab was opened only to punch: show the result for a moment, push
     // the backup, then close it. A browser closes a tab whose history holds a
     // single page (Chromium, Brave, Firefox); Safari ignores window.close().

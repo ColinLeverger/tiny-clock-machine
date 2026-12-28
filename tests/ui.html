@@ -117,6 +117,15 @@
     click(w,"[data-weekoff='"+may3+"']"); check(Object.keys(marksOf()).join()==="2027-05-03,2027-05-04,2027-05-05,2027-05-07", "A week off skips its public holiday");
     click(w,"[data-weekclear='"+may3+"']"); check(!Object.keys(marksOf()).length && d.querySelector("#edit-2027-05-06").textContent.includes("Ascension"), "Clearing the week keeps the public holiday");
     click(w,"#mark-2027-05-06-"); check(marksOf()["2027-05-06"]==="work" && !d.querySelector("#edit-2027-05-06").textContent.includes("Ascension"), "A public holiday can be a normal day");
+    function setLeave(a,b) { [["#leaveStart",a],["#leaveEnd",b]].forEach(f=>{var el=d.querySelector(f[0]);el.value=f[1];el.dispatchEvent(new w.Event("change",{bubbles:true}));}); }
+    var leaveYear=d.querySelector("#leaveYear"); leaveYear.value="2027"; leaveYear.dispatchEvent(new w.Event("change",{bubbles:true}));
+    check(d.querySelector("#monthLeave").hidden, "No allowance, no leave balance");
+    setLeave("0","24"); click(w,"[data-weekoff='"+may3+"']");
+    var leaveText=()=>d.querySelector("#monthLeave").textContent;
+    check(leaveText().includes("6 days left") && leaveText().includes("10 earned, 4 used") && leaveText().includes("20 by the end"), "The month shows the leave left: " + leaveText());
+    setLeave("0","6"); check(leaveText().includes("1.5 days short"), "Overspent leave is flagged: " + leaveText());
+    setLeave("",""); check(d.querySelector("#monthLeave").hidden, "Emptying the allowance hides the balance");
+    click(w,"[data-weekclear='"+may3+"']");
     d.querySelector("#goDate").value="2050-04-11"; click(w,"#go");
     check(d.querySelector("#edit-2050-04-11").textContent.includes("Lundi de Pâques"), "Public holidays are there in any later year");
     d.querySelector("#goDate").value="2027-05-06"; click(w,"#go");

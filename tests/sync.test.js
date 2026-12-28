@@ -115,18 +115,43 @@ const sync = TCMSync.create({ getEvents: () => events, setEvents: l => { events 
   await sync.push(false);
   const file = JSON.parse(atob(remoteFile.content));
   assert.deepEqual(file.settings, extra.settings); assert.deepEqual(file.days, extra.days);
-  // the other device set 35h and marked Oct 6 off; this one kept 37.5 and marked Oct 7 off
+  // the other device set 35h and marked Oct 6 off; this one only marked Oct 7 off
   remoteFile = { sha: "theirs2", content: btoa(JSON.stringify({ events: file.events, settings: { target: 35, end: "18:00", since: 0 }, days: { "2026-10-05": "half", "2026-10-06": "off" } })) };
   extra = { settings: { target: 37.5, end: "18:00", since: 0 }, days: { "2026-10-05": "half", "2026-10-07": "off" } }; sync.changed();
   failPuts = 1;
   await sync.push(false);
   assert.deepEqual(extra.days, { "2026-10-05": "half", "2026-10-06": "off", "2026-10-07": "off" }, "marks merge per key");
-  assert.equal(extra.settings.target, 37.5, "local settings win a refused push");
+  assert.equal(extra.settings.target, 35, "a setting untouched here follows the other device");
+  const only = target => ({ settings: { target }, days: {} });
+  assert.equal(TCMSync.mergeExtra3(only(39), only(38), only(35)).settings.target, 38, "both changed: this device wins");
   assert.deepEqual(JSON.parse(atob(remoteFile.content)).days, extra.days);
   // a clean browser takes the GitHub copy, settings and marks included
   remoteFile = { sha: "theirs3", content: btoa(JSON.stringify({ events: file.events, settings: { target: 40, end: "17:30", since: 0 }, days: {} })) };
   await sync.start();
   assert.equal(extra.settings.target, 40); assert.deepEqual(extra.days, {});
+  // removals survive a refused push: this device cleared Oct 6 and never touched
+  // the target, the other one changed the target and cleared Oct 5.
+  const S0 = { target: 40, end: "17:30", since: 0, leave2027: [1, 26] };
+  extra = { settings: S0, days: { "2026-10-05": "half", "2026-10-06": "off" } }; sync.changed();
+  await sync.push(false);
+  assert.deepEqual(JSON.parse(atob(remoteFile.content)).settings.leave2027, [1, 26]);
+  remoteFile = { sha: "theirs4", content: btoa(JSON.stringify({ events: file.events, settings: { ...S0, target: 36 }, days: { "2026-10-06": "off", "2026-10-08": "off" } })) };
+  extra = { settings: { ...S0, leave2027: [] }, days: { "2026-10-05": "half" } }; sync.changed();
+  failPuts = 1;
+  await sync.push(false);
+  assert.deepEqual(extra, { settings: { ...S0, target: 36, leave2027: [] }, days: { "2026-10-08": "off" } });
+  assert.deepEqual(JSON.parse(atob(remoteFile.content)).days, { "2026-10-08": "off" });
+  // a punch made while refresh() is fetching is not erased by GitHub's copy
+  remoteFile = { sha: "theirs5", content: remoteFile.content };
+  const refreshing = sync.start();
+  events = events.concat([{ k: "out", t: 9000 }]); sync.changed();
+  await refreshing;
+  assert.ok(events.some(e => e.t === 9000), "punch during refresh kept");
+  assert.ok(sync.config().dirty);
+  failPuts = 1;
+  await sync.push(false);
+  assert.ok(JSON.parse(atob(remoteFile.content)).events.some(e => e.t === 9000));
+  assert.deepEqual(TCMSync.cleanExtra({ settings: { leave2027: [5, 2], leave2028: "x", leave2029: [0, 25] } }).settings, { leave2029: [0, 25] });
   // junk in the file is dropped, a bare list still parses
   assert.deepEqual(TCMSync.parse(JSON.stringify({ events: [], days: { "2027-05-06": "work" } })).extra.days, { "2027-05-06": "work" });
   assert.deepEqual(TCMSync.parse(JSON.stringify({ events: [], settings: { target: -1, end: "25h" }, days: { "nope": "off", "2026-10-08": "sick" } })).extra, { settings: {}, days: {} });

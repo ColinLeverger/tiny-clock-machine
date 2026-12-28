@@ -36,7 +36,8 @@ var TCMSync = (function (root) {
     var kept = remote.filter(function (e) { return !(inBase[e.k + e.t] && !inLocal[e.k + e.t]); });
     return union(kept, local.filter(function (e) { return !inBase[e.k + e.t] || (inRemote[e.k + e.t] && [e.source, !!e.reviewed].join(":") !== baseSource[e.k + e.t]); }));
   }
-  // What travels with the punches: settings {target, end, since} and day
+  // What travels with the punches: settings {target, end, since, leaveYYYY:
+  // [days on 1 January, total by 31 December] or [] once cleared} and day
   // marks {dayKey: "off"|"half"|"work"} ("work" = a public holiday worked as a
   // normal day). Anything odd is dropped.
   function cleanExtra(x) {
@@ -45,13 +46,29 @@ var TCMSync = (function (root) {
     if (s.target > 0) out.settings.target = +s.target;
     if (/^\d\d:\d\d$/.test(s.end)) out.settings.end = s.end;
     if (s.since >= 0) out.settings.since = +s.since;
+    Object.keys(s).forEach(function (k) {
+      var v = s[k];
+      if (/^leave\d{4}$/.test(k) && Array.isArray(v) && (!v.length || (v.length === 2 && v[0] >= 0 && v[1] >= v[0]))) out.settings[k] = v.map(Number);
+    });
     Object.keys(d).forEach(function (k) { if (/^\d{4}-\d\d-\d\d$/.test(k) && (d[k] === "off" || d[k] === "half" || d[k] === "work")) out.days[k] = d[k]; });
     return out;
   }
-  // Per key, b wins. ponytail: no history for settings and marks, so a mark
-  // removed on one device while the other had unsaved changes comes back.
+  // Per key, b wins: for an import or a first connection, with no common past.
   function mergeExtra(a, b) {
     return { settings: Object.assign({}, a.settings, b.settings), days: Object.assign({}, a.days, b.days) };
+  }
+  // Three-way, per key, against what GitHub last acknowledged: a key this
+  // device did not touch follows GitHub (removals included), else it wins.
+  function mergeExtra3(base, local, remote) {
+    function part(b, l, r) {
+      var out = {};
+      Object.keys(Object.assign({}, l, r)).forEach(function (k) {
+        var v = JSON.stringify(l[k]) === JSON.stringify(b[k]) ? r[k] : l[k];
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+    return { settings: part(base.settings, local.settings, remote.settings), days: part(base.days, local.days, remote.days) };
   }
   // The file: {events, settings, days}, or a bare punch list from before.
   function parse(json) {
@@ -92,20 +109,20 @@ var TCMSync = (function (root) {
       if (conflict(e)) status("conflict", "GitHub copy changed elsewhere: ⬆ overwrite it or ⬇ take it");
       else status("error", e.message);
     }
-    // GitHub now holds `list`: it is the base of the next merge.
-    function acked(sha, list) { cfg.sha = sha; cfg.base = union(list, []); cfg.at = Date.now(); save(); }
+    // GitHub now holds `list` and `x`: they are the base of the next merge.
+    function acked(sha, list, x) { cfg.sha = sha; cfg.base = union(list, []); cfg.baseExtra = x; cfg.at = Date.now(); save(); }
     async function put(sha, keepalive) {
-      var list = union(opts.getEvents(), []);
-      var body = { message: "Punch log", content: btoa(serialize(list, extra())), branch: BRANCH };
+      var list = union(opts.getEvents(), []), x = extra();
+      var body = { message: "Punch log", content: btoa(serialize(list, x)), branch: BRANCH };
       if (sha) body.sha = sha;
       var res = await api("PUT", body, keepalive);
-      acked(res.content.sha, list);
+      acked(res.content.sha, list, x);
     }
     function take(r) {
       var list = union(r.events, []);
       opts.setEvents(list);
       opts.setExtra(r.extra);
-      acked(r.sha, list);
+      acked(r.sha, list, extra());
     }
 
     async function push(force, keepalive) {
@@ -122,7 +139,9 @@ var TCMSync = (function (root) {
           // real race and lands in fail(), where ⬆ / ⬇ settle it by hand.
           r = await remote();
           opts.setEvents(merge(cfg.base || [], opts.getEvents(), r ? r.events : []));
-          opts.setExtra(mergeExtra(r ? r.extra : cleanExtra(), extra()));
+          var theirs = r ? r.extra : cleanExtra();
+          // No baseExtra yet: this device last synced with an older version.
+          opts.setExtra(r && cfg.baseExtra ? mergeExtra3(cfg.baseExtra, extra(), theirs) : mergeExtra(theirs, extra()));
           await put(r && r.sha, keepalive);
         }
         // A punch made while the PUT was in flight is not in what GitHub got.
@@ -150,9 +169,12 @@ var TCMSync = (function (root) {
       busy = true;
       try {
         var r = await remote();
-        if (r && r.sha !== cfg.sha) { take(r); status("ok", "Loaded from GitHub " + when(cfg.at)); }
+        // Dirty by now: a punch came in during the fetch. Taking GitHub's copy
+        // would erase it, so its own push merges the two instead.
+        if (cfg && !cfg.dirty && r && r.sha !== cfg.sha) { take(r); status("ok", "Loaded from GitHub " + when(cfg.at)); }
       } catch (e) { fail(e); }
       finally { busy = false; }
+      if (cfg && cfg.dirty) { clearTimeout(timer); timer = setTimeout(function () { push(false); }, 2000); }
     }
     // First connection: merge both copies (GitHub's settings and marks win,
     // the usual case being a new device with defaults), then push the result.
@@ -168,7 +190,7 @@ var TCMSync = (function (root) {
       if (r) {
         opts.setEvents(union(opts.getEvents(), r.events));
         opts.setExtra(mergeExtra(extra(), r.extra));
-        cfg.sha = r.sha; cfg.base = union(r.events, []); save();
+        cfg.sha = r.sha; cfg.base = union(r.events, []); cfg.baseExtra = r.extra; save();
       }
       return push(false);
     }
@@ -192,6 +214,6 @@ var TCMSync = (function (root) {
     return { config: function () { return cfg; }, connect: connect, disconnect: disconnect, changed: changed,
       push: push, pull: pull, flush: flush, start: start };
   }
-  return { create: create, union: union, merge: merge, cleanExtra: cleanExtra, mergeExtra: mergeExtra, parse: parse, serialize: serialize, PATH: PATH };
+  return { create: create, union: union, merge: merge, cleanExtra: cleanExtra, mergeExtra: mergeExtra, mergeExtra3: mergeExtra3, parse: parse, serialize: serialize, PATH: PATH };
 })(typeof window !== "undefined" ? window : globalThis);
 if (typeof module !== "undefined") module.exports = TCMSync;
