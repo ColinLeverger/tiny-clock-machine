@@ -34,6 +34,10 @@ On a phone: open the Pages URL, **Add to Home Screen**. That is the PWA.
 
 ## Using it
 
+Four tabs at the bottom: **Today** (the button, today's sessions),
+**History** (one month at a time), **Trends** and **Settings**. Settings and
+time off never sit below the data, however many weeks pile up.
+
 - **Clock in / Clock out** — the big button stays at the bottom, within thumb
   reach and above the iPhone home indicator. It is green when you are out,
   red when you are in. Today's total is the main number, with your current
@@ -42,17 +46,18 @@ On a phone: open the Pages URL, **Add to Home Screen**. That is the PWA.
   first press after **14:00** (device local time) records a typical day —
   09:00–12:00, 14:00–now — so that press is your evening clock-out. The button
   says **Record typical day** and shows the hours before you tap. A day
-  never ends after the **Day ends** time (in *⚙ Settings*, 18:30 by
+  never ends after the **Day ends** time (in *Settings*, 18:30 by
   default): a press at 20:40 says **Clock out at 18:30**. A forgotten
   clock-out is not two extra hours. Fix the times in the day editor if they
   were off.
   Every press shows what it recorded for a few seconds, with an **Undo**
   button: a mis-tap, or the whole typical day, comes back out in one tap.
-- **Tiles** — this week (with its ± against the target), and the **balance**:
-  hours worked minus the target, summed over every closed day with work.
-  "Day" means a day with at least one closed session. Tap the balance tile
-  to count it from today on, and again to go back to all time: an all-time
-  balance stops meaning anything after a year.
+- **Tiles** — this week (against its target, less marked time off), which
+  opens the history, and the **balance**: hours worked minus the target,
+  summed over every closed day with work. "Day" means a day with at least one
+  closed session. The balance tile opens *Settings*, where **Count balance
+  from** sets its first day: an all-time balance stops meaning anything after
+  a year.
 - **Trends & weekly review** — this week's worked hours, the Monday–Friday
   target adjusted for marked half days and days off, and remaining hours.
   Compare with last week through the same weekday and local time (a later
@@ -64,12 +69,13 @@ On a phone: open the Pages URL, **Add to Home Screen**. That is the PWA.
   equally long period. The chart includes those completed weeks plus the
   running week, with dashed ticks for each week's adjusted target. Tap a
   bar, use Enter/Space, or choose a week in the dropdown, then tap a day to
-  open its editor. The weekly review also links directly to its days.
+  open it in the history.
 - **Typical day** — median start, finish and total daily break in the selected
   full-week period, using completed days without review flags. The sample
   size is shown; confirmed days without breaks count as zero break. These
   are recorded work patterns, not measures of productivity.
-- **Needs review** — a shortcut above today's sessions opens a queue covering
+- **Needs review** — a shortcut above today's sessions opens a queue at the top
+  of *History*, covering
   all recorded days with missing punches, typical-day estimates, capped
   clock-outs, manually added times or a possible forgotten break. Tap a day
   to correct it, then **Confirm day’s times** when the times are right.
@@ -80,35 +86,37 @@ On a phone: open the Pages URL, **Add to Home Screen**. That is the PWA.
   mean incorrect. Totals include running sessions and estimates, so review
   flags matter before relying on the numbers. Current target settings apply
   to historical comparisons; target changes are not versioned.
-- **Target** — hours per week, in *⚙ Settings* (default 39). A fifth of it
+- **Target** — hours per week, in *Settings* (default 39). A fifth of it
   is the daily target behind *leave at*, the week's ± and the balance. Today
   is left out of the balance until the following day. A day without work costs
   nothing, so holidays and sick days need no bookkeeping — the balance
   answers "do I work more than a normal day on the days I work", not "how
   many days off have I banked".
-- **Half day / Day off** — expand *Add a day / mark time off*, pick a date,
-  press one of them (again to unmark).
+- **Holidays, days off, half days** — in *History*, open a week (the arrows
+  go to future months too) and press **Mark week off**: Monday to Friday are
+  marked in one tap, with an **Undo**. On a partly worked week the button
+  marks only the empty weekdays, so a worked or half day is never turned into
+  leave. **Clear N days off** takes them back. For a single day, tap it and
+  choose **Normal day**, **Half day off** or **Day off**.
   A *half day* expects half the daily target, so four hours on it count
   +0h06 instead of −3h48, and it counts even with no work: the other half
-  was due. A *day off* expects nothing, so any work on it is all extra. A
-  marked day shows in the history even without punches.
-- **● Badge on icon** (in *⚙ Settings*) — a dot on the home-screen icon (and in the tab title)
+  was due. A *day off* expects nothing, so any work on it is all extra. The
+  line under the month name counts the days off of the month and the year.
+- **Dot on the app icon** (in *Settings*) — a dot on the home-screen icon (and in the tab title)
   while you are clocked in, so a glance at the phone at 21:00 says you
   forgot. Installed app only; iOS and Android draw it once you allow
   notifications, which is all that button asks.
-- **Today's sessions / History** — today's sessions appear first, followed
-  by earlier days grouped by week (Monday start), one row per session.
-  Each day has a bar from 06:00 to 20:00, one block per session: a long
-  single block is a forgotten lunch, hatched is still open, the thin tick is
-  the day-end cap.
-  Tap **Edit** on a day to correct times using native time inputs; changes
-  save automatically. **Done** closes the editor. **Delete** removes a
-  session after confirmation. **Add lunch break** clocks you out at 12:00
-  and back in at 14:00, then fix the times. Editors and focus stay in place
-  during the 30-second counter refresh. A day of six
-  hours or more with no break is flagged *no break?*, since that is nearly
-  always a forgotten lunch. **+ Add day** inserts a 09:00–17:00 session on
-  the chosen date for days you forgot entirely, then fix the times.
+- **Today's sessions** — one row per session, under a 06:00–20:00 bar with
+  one block per session: a long single block is a forgotten lunch, hatched is
+  still open, the thin tick is the day-end cap.
+- **History** — one month at a time, every week of it, one line per weekday
+  with its bar and total; days without a record show too. **Go to date**
+  jumps to any day, weekends included. Tap a day to correct it: time inputs
+  save automatically, **Delete** removes a session (with an **Undo**), **Add
+  lunch 12:00–14:00** splits a session, and **+ Add 09:00–17:00** fills a day
+  you forgot entirely. Editors and focus stay in place during the 30-second
+  counter refresh. A day of more than six hours with no break is flagged
+  *No break?*, since that is nearly always a forgotten lunch.
 - **⇅ Export / import** — JSON is everything: `{ "events": [{ "k": "in"|"out",
   "t": ms, "source": "recorded" }], "settings": { "target", "end", "since" }, "days": { "YYYY-MM-DD":
   "off"|"half" } }`. Import merges and de-duplicates, it never wipes what is
@@ -161,7 +169,7 @@ change.
    Give it the longest expiry GitHub allows (one year): once it expires every
    push fails, and the warning under the button is the only thing that says
    so. Reconnect with a new token when that happens.
-3. In the app, open *☁ GitHub backup*, enter `owner/repository` and the
+3. In the app, open *Settings → ☁ GitHub backup*, enter `owner/repository` and the
    token, **Connect**. If the repo already has a `tiny-clock.json` the two
    copies are merged.
 

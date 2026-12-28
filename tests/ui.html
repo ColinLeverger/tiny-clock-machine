@@ -56,44 +56,69 @@
     input.blur(); var edit = d.querySelector("#edit-2026-10-30"); edit.focus(); w.tick();
     check(d.activeElement === edit && !d.querySelector("#editor-2026-10-30").hidden, "Refresh preserves editor and button focus");
     click(w,"#edit-2026-10-30");
-    var week = d.querySelector("#history details"); week.open = false;
+    var week = d.querySelector("#history .thisweek"); week.open = false;
     w.tick(); check(!week.open, "Refresh keeps a collapsed history week closed");
     click(w,"#edit-2026-10-30"); click(w,"#todaySessions [data-split]");
     check(punches(w).length === 5, "Adding lunch inserts the two break punches");
     click(w,"#todaySessions [data-del]"); check(punches(w).length === 3, "Delete removes only the selected session");
-    d.querySelector("#trends").open = true;
+    click(w,"#undo"); check(punches(w).length === 5, "Undo brings a deleted session back");
+    click(w,".tabs [data-view=trends]");
+    check(!d.querySelector("#view-trends").hidden && d.querySelector("#view-today").hidden, "Tabs show one view at a time");
     var bar = d.querySelector("[data-week]"); bar.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
     check(d.querySelector("#trendWeeks").value === bar.dataset.week && d.querySelector("#trendValue").textContent, "Chart keyboard selection shows week details");
     d.querySelectorAll("details").forEach(el=>el.open=true);
+    var views = ["today","history","trends","settings"];
+    d.querySelectorAll("#history [data-edit]").forEach(el=>{ if (el.getAttribute("aria-expanded")==="false") el.click(); });
     for (var width of [320,375,390,430,844]) {
       frame.style.width = width + "px";
-      check(d.documentElement.scrollWidth <= w.innerWidth, "No horizontal overflow at " + width + "px");
+      for (var view of views) {
+        click(w,".tabs [data-view="+view+"]");
+        check(d.documentElement.scrollWidth <= w.innerWidth, "No horizontal overflow in " + view + " at " + width + "px");
+      }
     }
     frame.style.width="390px";
     d.documentElement.style.fontSize="200%"; d.body.style.fontSize="32px";
-    check(d.documentElement.scrollWidth <= w.innerWidth, "No horizontal overflow with 200% text");
+    for (var view of views) { click(w,".tabs [data-view="+view+"]"); check(d.documentElement.scrollWidth <= w.innerWidth, "No horizontal overflow in " + view + " with 200% text"); }
     d.documentElement.style.fontSize=""; d.body.style.fontSize="";
-    var controls = Array.from(d.querySelectorAll("button,input:not([hidden]),summary,select")).filter(el=>el.getBoundingClientRect().height);
-    check(controls.every(el=>el.getBoundingClientRect().height>=44), "Visible controls have at least 44px height");
+    for (var view of views) {
+      click(w,".tabs [data-view="+view+"]");
+      var small = Array.from(d.querySelectorAll("button,input:not([hidden]),summary,select")).filter(el=>{var h=el.getBoundingClientRect().height;return h&&h<44;});
+      check(!small.length, "Visible controls in " + view + " have at least 44px height " + small.map(el=>el.id||el.className));
+    }
     check(d.querySelector("#syncOn").hidden && !d.querySelector("#syncForm").hidden, "Disconnected backup shows only the connection form");
     var repo=d.querySelector("#syncRepo"); repo.focus();
-    check(w.getComputedStyle(d.querySelector(".actionbar")).display === "none", "Clock action moves out of the way during form editing"); repo.blur();
-    check(w.getComputedStyle(d.querySelector(".actionbar")).display !== "none", "Clock action returns after editing");
-    click(w,"[data-since]"); check(w.localStorage.getItem("tcm-since") && d.querySelector("#balance").textContent.includes("since"), "Balance period remains editable");
-    d.querySelector("#addDate").value="2026-10-28"; click(w,"#addDay");
-    check(!d.querySelector("#editor-2026-10-28").hidden, "Adding a day opens its editor");
-    click(w,"#markHalf"); check(JSON.parse(w.localStorage.getItem("tcm-days"))["2026-10-28"] === "half", "Half-day marks still save");
-    click(w,"#markHalf"); check(!JSON.parse(w.localStorage.getItem("tcm-days"))["2026-10-28"], "Tapping a day mark again removes it");
+    check((w.getComputedStyle(d.querySelector(".actionbar")).display === "none") === w.matchMedia("(pointer:coarse)").matches, "The bottom bar leaves room for a touch keyboard only"); repo.blur();
+    check(w.getComputedStyle(d.querySelector("#punch")).display === "none", "The clock button belongs to Today");
+    var since=d.querySelector("#sinceDate"); since.value="2026-10-20"; since.dispatchEvent(new w.Event("change",{bubbles:true}));
+    check(+w.localStorage.getItem("tcm-since")===at(20,0) && d.querySelector("#balance").textContent.includes("since"), "Balance start date is a setting");
+    click(w,"#sinceClear"); check(!w.localStorage.getItem("tcm-since") && d.querySelector("#sinceClear").hidden, "Balance goes back to all time");
+    function marksOf() { return JSON.parse(w.localStorage.getItem("tcm-days")||"{}"); }
+    var before=punches(w).length;
+    d.querySelector("#goDate").value="2026-10-24"; click(w,"#go");
+    check(!d.querySelector("#editor-2026-10-24").hidden && !d.querySelector("#view-history").hidden, "Go to date opens that day, weekends included");
+    d.querySelector("#goDate").value="2026-10-28"; click(w,"#go"); click(w,"#add-2026-10-28");
+    check(punches(w).length===before+2 && !d.querySelector("#editor-2026-10-28").hidden, "An empty day takes a session in place");
+    click(w,"#mark-2026-10-28-half"); check(marksOf()["2026-10-28"]==="half", "Half-day marks save");
+    click(w,"#mark-2026-10-28-"); check(!marksOf()["2026-10-28"], "Normal day removes the mark");
+    click(w,"#nextMonth"); check(d.querySelector("#monthName").textContent.includes("November") && d.querySelectorAll("#history details").length===6, "Future months list all their weeks");
+    var nov9=new Date(2026,10,9).getTime();
+    click(w,"[data-weekoff='"+nov9+"']");
+    check(Object.keys(marksOf()).join()==="2026-11-09,2026-11-10,2026-11-11,2026-11-12,2026-11-13", "Mark week off marks Monday to Friday");
+    check(d.querySelector("#monthSummary").textContent.includes("5 days off"), "The month counts its days off");
+    click(w,"#undo"); check(!Object.keys(marksOf()).length, "Undo clears the marked week");
+    click(w,"[data-weekoff='"+nov9+"']"); click(w,"[data-weekclear='"+nov9+"']"); check(!Object.keys(marksOf()).length, "A week off can be cleared later");
+    click(w,"#thisMonth"); click(w,"[data-weekoff='"+new Date(2026,9,26).getTime()+"']");
+    check(Object.keys(marksOf()).join()==="2026-10-26,2026-10-27", "Marking a partly worked week leaves worked days alone");
     check(w.uiErrors.length===0, "Interactions produce no browser errors");
     w = await mount([{k:"in",t:at(30,9)}],16); d=w.document;
     w.testNow=at(31,9); w.tick();
-    check(d.querySelector("#todaySessions").textContent.includes("No sessions"), "Midnight refresh moves yesterday out of today's sessions");
+    check(d.querySelector("#todaySessions").textContent.includes("No sessions") && d.querySelector("#edit-2026-10-30"), "Midnight refresh moves yesterday out of today's sessions");
     w = await mount([],20); d=w.document;
     click(w,"#punch");
     check(punches(w)[0].source==="typical" && punches(w).at(-1).source==="capped", "Estimated and capped origins persist");
     check(!d.querySelector("#reviewShortcut").hidden, "Reconstructed days offer a review shortcut");
     click(w,"#reviewShortcut");
-    check(d.querySelector("#trends").open && d.activeElement.id==="reviewHeading", "Review shortcut opens and focuses the queue");
+    check(d.querySelector("#review").open && !d.querySelector("#view-history").hidden && d.activeElement.id==="reviewHeading", "Review shortcut opens and focuses the queue");
     click(w,"#reviewDays [data-jump]");
     check(!d.querySelector("#editor-2026-10-30").hidden, "Review queue opens the matching editor");
     click(w,"[data-reviewed]");
@@ -117,7 +142,7 @@
     check(d.querySelector("#weeklyReview").textContent.includes("remaining"), "Weekly review reports remaining hours");
     period.value="26"; period.dispatchEvent(new w.Event("change",{bubbles:true}));
     check(d.querySelectorAll("[data-week]").length===27, "Twenty-six-week period is selectable");
-    d.querySelector("#trends").open=true;
+    click(w,".tabs [data-view=trends]");
     for (var width of [320,390,430]) {
       frame.style.width=width+"px";
       check(d.documentElement.scrollWidth<=w.innerWidth,"Stats fit at "+width+"px");

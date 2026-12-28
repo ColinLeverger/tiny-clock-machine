@@ -136,6 +136,30 @@ var TCM = (function () {
 
   // Calendar arithmetic preserves local midnight and wall time across DST.
   function shiftDays(t, n) { var d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); }
+  function monthStart(t, n) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth() + (n || 0), 1).getTime(); }
+  // Every Monday whose week touches the month of t, oldest first. A week
+  // across two months belongs to both.
+  function monthWeeks(t) {
+    var out = [], end = monthStart(t, 1);
+    for (var w = weekStart(monthStart(t)); w < end; w = shiftDays(w, 7)) out.push(w);
+    return out;
+  }
+  // Monday-Friday day keys of a week.
+  function weekdays(week) { return [0, 1, 2, 3, 4].map(function (i) { return dayKey(shiftDays(week, i)); }); }
+  // Weekdays a "week off" may mark: no punches and no mark yet, so a day
+  // already worked (or already a half day) is never turned into leave.
+  function freeDays(week, dayList) {
+    var taken = {};
+    dayList.forEach(function (d) { if (d.sessions.length || d.mark) taken[d.key] = 1; });
+    return weekdays(week).filter(function (k) { return !taken[k]; });
+  }
+  // Weekdays of leave in [start, end): a half day counts 0.5, weekends 0.
+  function daysOff(marks, start, end) {
+    return Object.keys(marks).reduce(function (n, k) {
+      var t = fromKey(k), wd = new Date(t).getDay();
+      return t < start || t >= end || wd === 0 || wd === 6 ? n : n + (marks[k] === "half" ? 0.5 : 1);
+    }, 0);
+  }
   function reasons(d) {
     var out = [];
     if (d.stale) out.push("Missing clock-out");
@@ -194,6 +218,6 @@ var TCM = (function () {
   }
 
   return { DAY: DAY, END: END, LUNCH_OUT: LUNCH_OUT, LUNCH_IN: LUNCH_IN, dayKey: dayKey, dayStart: dayStart, weekStart: weekStart, fmt: fmt, sfmt: sfmt, hhmm: hhmm,
-    shiftDays: shiftDays, reasons: reasons, statistics: statistics, weeklyReview: weeklyReview, expected: expected, sessions: sessions, days: days, weeks: weeks, delta: delta, clockedIn: clockedIn, punch: punch };
+    shiftDays: shiftDays, monthStart: monthStart, monthWeeks: monthWeeks, weekdays: weekdays, freeDays: freeDays, daysOff: daysOff, reasons: reasons, statistics: statistics, weeklyReview: weeklyReview, expected: expected, sessions: sessions, days: days, weeks: weeks, delta: delta, clockedIn: clockedIn, punch: punch };
 })();
 if (typeof module !== "undefined") module.exports = TCM;

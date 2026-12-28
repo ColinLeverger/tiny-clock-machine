@@ -156,4 +156,16 @@ assert.equal(weekReport.remaining, 23*H);
 assert.equal(new Date(TCM.shiftDays(at(2026,10,26,0,0),-7)).getHours(), 0);
 assert.equal(TCM.dayKey(TCM.shiftDays(at(2026,10,26,0,0),-7)), "2026-10-19");
 assert.equal(new Date(TCM.shiftDays(reviewNow,-7)).getHours(), 15);
+// The month view: every week touching the month, straddling weeks included.
+assert.deepEqual(TCM.monthWeeks(at(2026,12,28,9,0)).map(TCM.dayKey), ["2026-11-30","2026-12-07","2026-12-14","2026-12-21","2026-12-28"]);
+assert.equal(TCM.dayKey(TCM.monthWeeks(at(2027,1,15,9,0))[0]), "2026-12-28");
+assert.equal(TCM.dayKey(TCM.monthStart(at(2026,12,31,9,0), 1)), "2027-01-01");
+// A week off takes weekdays only, and never a worked or already marked day.
+const offWeek = at(2026,10,26,0,0);
+assert.deepEqual(TCM.freeDays(offWeek, []), ["2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30"]);
+const partly = TCM.days([{k:"in",t:at(2026,10,26,9,0)},{k:"out",t:at(2026,10,26,17,0)}], reviewNow, {"2026-10-27":"half"});
+assert.deepEqual(TCM.freeDays(offWeek, partly), ["2026-10-28","2026-10-29","2026-10-30"]);
+// Leave count: half days are 0.5, a marked weekend is not leave.
+assert.equal(TCM.daysOff(schedule, offWeek, TCM.shiftDays(offWeek, 7)), 1.5);
+assert.equal(TCM.daysOff(schedule, TCM.shiftDays(offWeek, 1), TCM.shiftDays(offWeek, 7)), 0.5);
 console.log("clock tests passed");

@@ -74,7 +74,7 @@ button.tile{cursor:pointer;width:100%;font:inherit;color:inherit}
 button,input{font:inherit;color:inherit}
 .btn{border:1px solid var(--line2);background:var(--panel);border-radius:7px;padding:.4rem .7rem;cursor:pointer;line-height:1.2}
 .btn:hover{background:var(--bg)}
-.big{display:block;width:100%;border:0;border-radius:14px;padding:1.4rem;font-size:1.5rem;font-weight:700;color:#fff;
+.big{display:block;width:100%;border:0;border-radius:14px;padding:1.1rem;font-size:1.5rem;font-weight:700;color:#fff;
   cursor:pointer;background:var(--ok);box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .big:active{transform:translateY(1px)}
 .big.out{background:var(--no)}
@@ -82,7 +82,6 @@ button,input{font:inherit;color:inherit}
 #backup{margin-top:.4rem}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:1.4rem 0}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem}
-.tile[data-since]{cursor:pointer}
 .tile .k,.trend .k{font-size:.78em;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .tile .v{font-size:1.45em;font-weight:700;margin:.1rem 0}
 .tile .s{font-size:.85em;color:var(--muted)}
@@ -113,8 +112,6 @@ details[open]>summary::after{transform:rotate(180deg)}
 .sess .x{background:none;color:var(--muted);cursor:pointer}
 .sess .x:hover{color:var(--no)}
 .sess .x[data-split]:hover{color:var(--accent)}
-.tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:1.4rem 0 .6rem}
-.tools input[type=date]{max-width:100%;border:1px solid var(--line2);border-radius:7px;padding:.35rem .5rem;background:var(--panel)}
 .pad{border-top:1px solid var(--line);padding:.6rem .75rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 .pad>.btn{max-width:100%}
 .pad input[type=number],.pad input[type=time]{max-width:100%;border:0;background:none;padding:0;font-weight:600}
@@ -126,66 +123,111 @@ h2{font-size:1em;text-transform:uppercase;letter-spacing:.05em;color:var(--muted
 #toast{display:flex;gap:.8rem;align-items:center;max-width:100%;overflow-wrap:anywhere;background:var(--head);color:#fff;border-radius:10px;padding:.55rem .9rem;margin:0 0 .6rem}
 #toastText{flex:1;min-width:0}
 #toast .btn{flex-shrink:0}
-body:has(input:focus) .actionbar{display:none}
+/* only where an on-screen keyboard or picker takes the space */
+@media(pointer:coarse){body:has(input:focus) .actionbar{display:none}}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:.25rem;margin-top:.5rem}
+.tabs button{border:0;background:none;border-radius:9px;padding:.3rem 0;font-size:.9rem;color:var(--muted);cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.tabs button[aria-current]{background:var(--bg);color:var(--accent);font-weight:700}
+body:not([data-view=today]) :is(#punch,#actionHint){display:none}
+body:not([data-view=today]) .tabs{margin-top:0}
+.pager{display:flex;align-items:center;gap:.5rem}
+.pager h2{flex:1;text-align:center;margin:0;font-size:1.1rem;text-transform:none;letter-spacing:0;color:var(--ink)}
+.pager .btn{min-width:44px}
+#monthSummary{text-align:center;margin:.5rem 0 .8rem}
+.jump{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:center;margin:1rem 0}
+.jump input,.setting input{border:1px solid var(--line2);border-radius:7px;padding:.35rem .5rem;background:var(--panel);max-width:100%}
+.thisweek>summary>span:first-child{color:var(--accent)}
+.day:has(>.dayrow){padding:0}
+.day>.dayrow~.editor{margin:0;padding:.5rem .75rem .75rem;background:var(--bg)}
+.dayrow{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;align-items:center;gap:0 .6rem;width:100%;border:0;background:none;padding:.4rem .75rem;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
+.dayrow .bar{margin:0}
+.dayrow .none{color:var(--muted)}
+.dayrow .flags{grid-column:1/-1;font-size:.85rem}
+.weektools{display:flex;flex-wrap:wrap;gap:.5rem;padding:.5rem .75rem;border-top:1px solid var(--line)}
+.weektools:empty{display:none}
+.seg{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+.seg .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:700}
+.setting{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.3rem .8rem;padding:.7rem .75rem;border-top:1px solid var(--line)}
+.setting:first-child{border-top:0}
+.setting p{flex-basis:100%;margin:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:1rem}
+.linkwarn{border:0;background:none;color:var(--warn);text-decoration:underline;cursor:pointer}
+.trend .tiles{margin:.6rem 0}
+.trend .tile .k{margin-top:0}
+.trend>h2:first-child{margin-top:.3rem}
 #toast[hidden]{display:none}
 #toast .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
 @media(max-width:360px){.topbar small{display:none}.tiles{gap:.5rem}.tile{padding:.6rem}.tile .v{font-size:1.3em}}
 </style>
 </head>
-<body>
+<body data-view="today">
 <header class="topbar">⏱ Tiny Clock Machine <small>in · lunch · out</small></header>
 <main>
+  <div id="view-today">
   <section class="today" aria-labelledby="todayDate">
     <h1 id="todayDate">Today</h1>
     <div id="todayTotal">0h00</div>
     <p id="todayState"></p>
     <p id="todayHint"></p>
-    <p id="status" class="muted small"></p>
+    <p id="status" class="small"></p>
   </section>
   <p id="backup" class="warn" hidden></p>
-
   <div class="tiles" id="tiles"></div>
   <button class="btn warn" id="reviewShortcut" hidden></button>
   <section aria-labelledby="todaySessionsHeading">
     <div class="sectionhead"><h2 id="todaySessionsHeading">Today’s sessions</h2></div>
     <div id="todaySessions"></div>
   </section>
-
-  <h2>History</h2>
-  <div id="history"></div>
-
-  <details id="trends">
-    <summary>Trends &amp; weekly review</summary>
-    <div class="trend">
-      <h2>This week</h2><div id="weeklyReview"></div>
-      <p class="muted small">Monday–Friday target, adjusted for marked time off. Totals include running sessions and estimates; unrecorded days are unknown.</p>
-      <label for="trendPeriod">History period</label>
-      <select id="trendPeriod" class="trend-select"><option value="4">Last 4 full calendar weeks</option><option value="12" selected>Last 12 full calendar weeks</option><option value="26">Last 26 full calendar weeks</option></select>
-      <div id="periodStats"></div><div id="trend"></div>
-      <h3>Typical day</h3><p id="patterns"></p>
-      <h3 id="reviewHeading" tabindex="-1">Needs review</h3><div id="reviewDays"></div>
-      <p class="muted small">Older punch origins are unknown. Missing records affect comparisons. Current target settings apply to history. Balance compares recorded past days with their daily target, excluding today and unrecorded days; it is not a leave allowance.</p>
-    </div>
-  </details>
-  <details id="dayTools">
-    <summary>Add a day / mark time off</summary>
-    <div class="tools pad">
-    <label>Date <input type="date" id="addDate"></label>
-    <button class="btn" id="addDay" title="Add a 09:00–17:00 session on that day, then fix the times">+ Add day</button>
-    <button class="btn" id="markHalf" title="Half a day expected on that date (a half day of leave). Press again to unmark">Half day</button>
-    <button class="btn" id="markOff" title="Nothing expected on that date: any work on it is extra. Press again to unmark">Day off</button>
-    <p class="muted small">Add day records 09:00–17:00; edit the times afterward. Half day halves the expected hours. Day off expects none. Tap the same mark again to remove it.</p>
   </div>
-  </details>
-  <details class="box" id="settings">
-    <summary><span>⚙ Settings</span><span class="s" id="setState"></span></summary>
-    <div class="pad">
-      <label class="btn" title="Hours per week. Each worked day is compared with a fifth of it">Target <input type="number" id="target" min="1" max="99" step="0.5"> h/wk</label>
-      <label class="btn" title="A day never ends later than this. A press after it clocks you out at this time">Day ends <input type="time" id="dayEnd"></label>
-      <p class="muted small">The daily target is one fifth of your weekly hours. Clock-outs after “Day ends” use that time instead of now.</p>
-      <button class="btn" id="badge" hidden title="Show a dot on the app icon while clocked in">● Badge on icon</button>
+
+  <div id="view-history" hidden>
+    <details id="review" hidden>
+      <summary id="reviewHeading"><span class="warn">Needs review</span><span class="s" id="reviewCount"></span></summary>
+      <div class="pad" id="reviewDays"></div>
+    </details>
+    <div class="pager">
+      <button class="btn" id="prevMonth" aria-label="Previous month">‹</button>
+      <h2 id="monthName" aria-live="polite"></h2>
+      <button class="btn" id="nextMonth" aria-label="Next month">›</button>
     </div>
-  </details>
+    <p id="monthSummary" class="muted small"></p>
+    <div id="history"></div>
+    <div class="jump">
+      <label for="goDate">Go to date</label> <input type="date" id="goDate"> <button class="btn" id="go">Go</button>
+      <button class="btn" id="thisMonth">This month</button>
+    </div>
+    <p class="muted small">Open a week to mark it off. Tap a day to fix its times, add a missing session or mark time off. For a weekend day, use “Go to date”.</p>
+  </div>
+
+  <div id="view-trends" hidden>
+    <div class="trend" id="trends">
+      <h2>This week</h2><div id="weeklyReview"></div>
+    </div>
+    <div class="trend">
+      <label for="trendPeriod">Period</label>
+      <select id="trendPeriod" class="trend-select"><option value="4">Last 4 full weeks</option><option value="12" selected>Last 12 full weeks</option><option value="26">Last 26 full weeks</option></select>
+      <div id="trend"></div>
+      <div id="periodStats"></div>
+      <h3>Typical day</h3><div id="patterns"></div>
+    </div>
+    <details>
+      <summary>How these numbers are counted</summary>
+      <div class="pad"><p class="muted small">The week target is Monday–Friday, adjusted for marked time off. Totals include running sessions and estimates. Days with no record are unknown, not leave, and can affect comparisons. The current target applies to past weeks too. The balance compares recorded past days with their daily target: it leaves out today and unrecorded days, and it is not a leave allowance. The typical day uses completed days without review flags; a day without a break counts as zero break.</p></div>
+    </details>
+  </div>
+
+  <div id="view-settings" hidden>
+  <h2 id="settingsHeading" tabindex="-1">Work hours</h2>
+  <div class="panel" id="settings">
+      <div class="setting"><label for="target">Weekly target (hours)</label><input type="number" id="target" min="1" max="99" step="0.5" inputmode="decimal">
+        <p class="muted small">One fifth of it is the daily target.</p></div>
+      <div class="setting"><label for="dayEnd">Day ends at</label><input type="time" id="dayEnd">
+        <p class="muted small">A later clock-out is recorded at this time.</p></div>
+      <div class="setting"><label for="sinceDate">Count balance from</label><span><input type="date" id="sinceDate"> <button class="btn" id="sinceClear">All time</button></span>
+        <p class="muted small">Earlier days stay in the history.</p></div>
+      <div class="setting" id="badgeRow" hidden><span>Dot on the app icon while clocked in</span><button class="btn" id="badge">Allow</button></div>
+  </div>
+  <h2>Data</h2>
   <details class="box">
     <summary><span>⇅ Export / import</span></summary>
     <div class="pad">
@@ -211,10 +253,14 @@ body:has(input:focus) .actionbar{display:none}
     </div>
   </details>
   <p class="muted small" id="foot"></p>
+  </div>
   <div class="actionbar"><div class="actionbar-inner">
     <div id="toast" role="status" hidden><span id="toastText"></span><button class="btn" id="undo">Undo</button></div>
     <p id="actionHint"></p>
     <button id="punch" class="big" aria-describedby="actionHint">Clock in</button>
+    <nav class="tabs" aria-label="Views">
+      <button data-view="today" aria-current="page">Today</button><button data-view="history">History</button><button data-view="trends">Trends</button><button data-view="settings">Settings</button>
+    </nav>
   </div></div>
 </main>
 
@@ -247,7 +293,6 @@ body:has(input:focus) .actionbar{display:none}
     if (s.end) localStorage.setItem("tcm-end", s.end);
     if (s.since != null) { if (s.since) localStorage.setItem("tcm-since", s.since); else localStorage.removeItem("tcm-since"); }
     localStorage.setItem("tcm-days", JSON.stringify(x.days || {}));
-    $("target").value = target(); $("dayEnd").value = endHHMM();
     render();
   }
   function persist() { localStorage.setItem(KEY, JSON.stringify(events)); render(); }
@@ -289,10 +334,36 @@ body:has(input:focus) .actionbar{display:none}
   }
   function find(k, t) { for (var i = 0; i < events.length; i++) if (events[i].k === k && events[i].t === t) return i; return -1; }
 
+  // Four views, one page. No URL per view: a punch tab must keep a history of
+  // one page or the browser will not let it close itself.
+  function showView(name) {
+    document.body.dataset.view = name;
+    ["today", "history", "trends", "settings"].forEach(function (v) { $("view-" + v).hidden = v !== name; });
+    document.querySelectorAll(".tabs button").forEach(function (b) {
+      if (b.dataset.view === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    window.scrollTo(0, 0);
+  }
+  // The history shows one month. goneTo is a date asked for by hand: it gets a
+  // row even on an empty weekend.
+  var month = TCM.monthStart(Date.now()), goneTo = null, openWeeks = {};
+  openWeeks[TCM.weekStart(Date.now())] = true;
+  function goTo(day) {
+    var today = day === TCM.dayKey(Date.now()), t = at(day, "00:00");
+    showView(today ? "today" : "history");
+    if (!today) {
+      month = TCM.monthStart(t); goneTo = day; render();
+      $("history").querySelector('[data-w="' + TCM.weekStart(t) + '"]').open = true;
+    }
+    toggleEditor(day, true);
+    $("edit-" + day).focus({ preventScroll: true }); $("edit-" + day).scrollIntoView({ block: "center" });
+  }
+  function setMonth(t) { month = t; goneTo = null; render(); }
+
   function render(refreshHistory) {
     var now = Date.now(), today = TCM.dayKey(now);
     var focused = document.activeElement, focusId = focused && focused.id;
-    if ($("todaySessions").dataset.day !== today) refreshHistory = true;
+    if ($("todaySessions").dataset.day !== today) { refreshHistory = true; month = TCM.monthStart(now); openWeeks[TCM.weekStart(now)] = true; }
     var days = TCM.days(events, now, marks()), weeks = TCM.weeks(days);
     var inNow = TCM.clockedIn(events, now), next = TCM.punch(events, now, endMin()), nextOut = next[next.length - 1].k === "out";
     // A marked day can sit in the future, so today is looked up, not days[0].
@@ -315,7 +386,7 @@ body:has(input:focus) .actionbar{display:none}
     b.classList.toggle("out", nextOut);
     var st = "";
     var stale = days.filter(function (d) { return d.stale; })[0];
-    if (stale) st += '<span class="warn">⚠ Missing clock-out on ' + esc(dateLabel(stale.start)) + ", fix it in the history</span>";
+    if (stale) st = '<button class="linkwarn" data-jump="' + stale.key + '">⚠ Missing clock-out on ' + esc(dateLabel(stale.start)) + "</button>";
     $("status").innerHTML = st;
     $("status").hidden = !st;
 
@@ -323,14 +394,14 @@ body:has(input:focus) .actionbar{display:none}
     var byStart = {}; weeks.forEach(function (w) { byStart[w.start] = w; });
     var thisWeek = byStart[TCM.weekStart(now)] || null;
     var from = since(), bdays = days.filter(function (d) { return d.start >= from; });
-    var wd = thisWeek ? thisWeek.days.filter(function (d) { return d.ms > 0; }).length : 0;
     var wDelta = TCM.delta(thisWeek ? thisWeek.days : [], daily, now), balance = TCM.delta(bdays, daily, now);
     if (refreshHistory !== false || !document.activeElement.closest("#tiles")) $("tiles").innerHTML = [
-      tile("This week", thisWeek ? TCM.fmt(thisWeek.ms) : "0h00", wd + " day" + (wd === 1 ? "" : "s") + (wDelta.n ? " · " + TCM.sfmt(wDelta.ms) + " vs recorded-day target" : "")),
-      tile("Balance", TCM.sfmt(balance.ms), (from ? "since " + shortDate(from) : "all time") + " · recorded days · change period",
-        ' id="balance" data-since aria-label="Balance ' + TCM.sfmt(balance.ms) + '. Change balance period"')
+      tile("This week", thisWeek ? TCM.fmt(thisWeek.ms) : "0h00", "of " + TCM.fmt(TCM.expected(TCM.weekStart(now), TCM.shiftDays(TCM.weekStart(now), 7), daily, marks())) + (wDelta.n ? " · " + TCM.sfmt(wDelta.ms) + " so far" : ""), ' id="weekTile" data-view="history"'),
+      tile("Balance", TCM.sfmt(balance.ms), (from ? "since " + shortDate(from) : "all time"),
+        ' id="balance" data-view="settings"')
     ].join("");
-    $("setState").textContent = target() + " h/wk · ends " + endHHMM();
+    [["target", target()], ["dayEnd", endHHMM()], ["sinceDate", from ? TCM.dayKey(from) : ""]].forEach(function (f) { if ($(f[0]) !== document.activeElement) $(f[0]).value = f[1]; });
+    $("sinceClear").hidden = !from;
 
     renderInsights(days, weeks, now, refreshHistory);
 
@@ -338,66 +409,84 @@ body:has(input:focus) .actionbar{display:none}
     // only; iOS and Android draw it once notifications are allowed.
     document.title = (inNow ? "● " : "") + TITLE;
     if (navigator.setAppBadge) (inNow ? navigator.setAppBadge(1) : navigator.clearAppBadge()).catch(function () {});
-    $("badge").hidden = !(navigator.setAppBadge && window.Notification && Notification.permission === "default");
+    $("badgeRow").hidden = !(navigator.setAppBadge && window.Notification && Notification.permission === "default");
 
-    // --- history, one <details> per week; keep what the user opened
+    // --- today's sessions and the month on screen. The 30 s refresh only
+    // patches figures, so open editors and focus stay put.
     if (refreshHistory === false && $("todaySessions").dataset.day === today) {
-      days.forEach(function (d) {
-        if (d.key !== today) return;
-        var day = $("edit-" + d.key);
-        if (day) {
-          var fresh = document.createElement("div"); fresh.innerHTML = dayHtml(d, d.key === today);
-          var current = day.closest(".day");
-          current.querySelector(".daymeta").innerHTML = fresh.querySelector(".daymeta").innerHTML;
-          current.querySelector(".bar").innerHTML = fresh.querySelector(".bar").innerHTML;
-        }
-      });
-      weeks.forEach(function (w) {
-        var summary = $("history").querySelector('[data-w="' + w.start + '"] summary .s'), dl = TCM.delta(w.days, daily, now);
-        if (summary) summary.textContent = TCM.fmt(w.ms) + " · " + w.days.filter(function (d) { return d.ms > 0; }).length + "d" + (dl.n ? " · " + TCM.sfmt(dl.ms) : "");
-      });
-      foot(); return;
+      if (todayD && $("todaySessions").querySelector(".day")) {
+        var fresh = document.createElement("div"); fresh.innerHTML = todayHtml(todayD, now);
+        [".daymeta", ".bar"].forEach(function (c) { $("todaySessions").querySelector(c).innerHTML = fresh.querySelector(c).innerHTML; });
+      }
+      var row = $("history").querySelector("[data-w='" + TCM.weekStart(now) + "'] summary .s");
+      if (row) row.textContent = weekFigures(thisWeek ? thisWeek.days : [], TCM.weekStart(now), now);
+      monthHead(days, now); foot(); return;
     }
-    var editing = {};
-    document.querySelectorAll(".editor:not([hidden])").forEach(function (el) { editing[el.dataset.day] = true; });
-    var opened = {};
-    document.querySelectorAll("#history details[open]").forEach(function (d) { opened[d.dataset.w] = 1; });
-    var first = !$("history").dataset.ready;
-    $("history").dataset.ready = "true";
+    var editing = [];
+    document.querySelectorAll(".editor:not([hidden])").forEach(function (el) { editing.push(el.dataset.day); });
     $("todaySessions").dataset.day = today;
-    $("todaySessions").innerHTML = todayD ? dayHtml(todayD, true) : '<p class="muted">No sessions yet today.</p>';
-    $("history").innerHTML = weeks.filter(function (w) { return w.days.some(function (d) { return d.key !== today; }); }).map(function (w, i) {
-      var n = w.days.filter(function (d) { return d.ms > 0; }).length, dl = TCM.delta(w.days, daily, now);
-      var isOpen = first ? i === 0 : opened[w.start];
-      return '<details data-w="' + w.start + '"' + (isOpen ? " open" : "") + "><summary><span>" +
-        esc(shortDate(w.start)) + " – " + esc(shortDate(w.start + 6 * TCM.DAY)) +
-        '</span><span class="s">' + TCM.fmt(w.ms) + " · " + n + "d" + (dl.n ? " · " + TCM.sfmt(dl.ms) : "") + "</span></summary>" +
-        w.days.filter(function (d) { return d.key !== today; }).map(function (d) { return dayHtml(d, false); }).join("") + "</details>";
-    }).join("") || '<p class="muted">Earlier days will appear here.</p>';
-    Object.keys(editing).forEach(function (day) { toggleEditor(day, true); });
+    $("todaySessions").innerHTML = todayHtml(todayD || emptyDay(today), now);
+    renderHistory(days, byStart, now);
+    editing.forEach(function (day) { toggleEditor(day, true); });
     if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus({ preventScroll: true });
     foot();
+  }
+  function emptyDay(key) { return { key: key, start: at(key, "00:00"), sessions: [], ms: 0, breaks: 0 }; }
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+  function weekFigures(list, week, now) {
+    var ms = list.reduce(function (n, d) { return n + d.ms; }, 0), dl = TCM.delta(list, dailyMs(), now);
+    var off = TCM.daysOff(marks(), week, TCM.shiftDays(week, 7));
+    return [ms || list.some(function (d) { return d.sessions.length; }) ? TCM.fmt(ms) : "", dl.n ? TCM.sfmt(dl.ms) : "", off ? off + " off" : ""].filter(Boolean).join(" · ") || "–";
+  }
+  function monthHead(days, now) {
+    var end = TCM.monthStart(month, 1), y = new Date(month).getFullYear(), m = marks();
+    var list = days.filter(function (d) { return d.start >= month && d.start < end; });
+    var ms = list.reduce(function (n, d) { return n + d.ms; }, 0), dl = TCM.delta(list, dailyMs(), now);
+    var text = [TCM.fmt(ms) + " worked", dl.n ? TCM.sfmt(dl.ms) : "", plural(TCM.daysOff(m, month, end), "day") + " off (" +
+      TCM.daysOff(m, new Date(y, 0, 1).getTime(), new Date(y + 1, 0, 1).getTime()) + " in " + y + ")"].filter(Boolean).join(" · ");
+    var name = dateLabel(month, { month: "long", year: "numeric" });
+    if ($("monthName").textContent !== name) $("monthName").textContent = name;
+    $("monthSummary").textContent = text;
+    $("thisMonth").hidden = month === TCM.monthStart(now);
+  }
+  // Every week of the month, recorded or not, so any day or week can be
+  // filled in or marked off where it stands, future ones included.
+  function renderHistory(days, byStart, now) {
+    var byKey = {}, range = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+    days.forEach(function (d) { byKey[d.key] = d; });
+    document.querySelectorAll("#history details").forEach(function (d) { openWeeks[d.dataset.w] = d.open; });
+    monthHead(days, now);
+    $("history").innerHTML = TCM.monthWeeks(month).map(function (w) {
+      var list = byStart[w] ? byStart[w].days : [], current = w === TCM.weekStart(now), m = marks();
+      var keys = TCM.weekdays(w).concat([5, 6].map(function (i) { return TCM.dayKey(TCM.shiftDays(w, i)); }).filter(function (k) { return byKey[k] || k === goneTo || k === TCM.dayKey(now); }));
+      var free = TCM.freeDays(w, list).length, off = TCM.weekdays(w).filter(function (k) { return m[k] === "off"; }).length;
+      return '<details data-w="' + w + '"' + (current ? ' class="thisweek"' : "") + (openWeeks[w] ? " open" : "") + "><summary><span>" + esc(range.formatRange(w, TCM.shiftDays(w, 6))) +
+        '</span><span class="s">' + esc(weekFigures(list, w, now)) + '</span></summary><div class="weektools">' +
+        (free ? '<button class="btn" id="off-' + w + '" data-weekoff="' + w + '">' + (free === 5 ? "Mark week off" : "Mark " + plural(free, "empty day") + " off") + "</button>" : "") +
+        (off ? '<button class="btn" id="clear-' + w + '" data-weekclear="' + w + '">Clear ' + plural(off, "day") + " off</button>" : "") + "</div>" +
+        keys.map(function (k) { return dayRow(byKey[k] || emptyDay(k), now); }).join("") + "</details>";
+    }).join("");
   }
   function dayButton(d) {
     return '<button class="btn" data-jump="' + d.key + '">' + esc(dateLabel(d.start)) + ' · ' + TCM.fmt(d.ms) + '</button>';
   }
   function renderInsights(days, weeks, now, refreshHistory) {
     var review = days.filter(function (d) { return d.start <= now && TCM.reasons(d).length; });
-    $("reviewShortcut").hidden = !review.length;
-    $("reviewShortcut").textContent = review.length + " day" + (review.length === 1 ? " needs" : "s need") + " review";
-    if (refreshHistory === false && document.activeElement.closest("#trends")) return;
+    $("reviewShortcut").hidden = $("review").hidden = !review.length;
+    $("reviewShortcut").textContent = plural(review.length, "day") + (review.length === 1 ? " needs" : " need") + " review";
+    $("reviewCount").textContent = plural(review.length, "day");
+    if (refreshHistory !== false) $("reviewDays").innerHTML = review.map(function (d) { return '<div>' + dayButton(d) + ' <span class="warn small">' + esc(TCM.reasons(d).join(' · ')) + '</span></div>'; }).join('');
+    if (refreshHistory === false && document.activeElement.closest("#view-trends")) return;
     var count = +$("trendPeriod").value, stats = TCM.statistics(days, now, count);
     var weekly = TCM.weeklyReview(events, now, dailyMs(), marks());
-    $("weeklyReview").innerHTML = '<p><b>' + TCM.fmt(weekly.total) + '</b> worked / ' + TCM.fmt(weekly.target) + ' target · <b>' + TCM.fmt(weekly.remaining) + '</b> remaining</p>' +
-      '<p>' + (weekly.hasPrevious ? TCM.sfmt(weekly.difference) + ' vs last week through ' + esc(dateLabel(TCM.shiftDays(now, -7))) + ' at ' + TCM.hhmm(now) + ' (' + TCM.fmt(weekly.previous) + ' recorded).' : 'Comparison unavailable: no punches in the equivalent period last week.') + '</p>' +
-      '<p class="small muted">' + weekly.review.length + ' day' + (weekly.review.length === 1 ? '' : 's') + ' to review this week.</p>' +
-      days.filter(function (d) { return d.start >= weekly.start && d.start <= now; }).map(dayButton).join(" ");
-    $("periodStats").innerHTML = '<p class="small muted">' + esc(dateLabel(stats.start, {day:'numeric',month:'short',year:'numeric'})) + ' – ' + esc(dateLabel(TCM.shiftDays(stats.end,-1), {day:'numeric',month:'short',year:'numeric'})) + '</p><p><b>' + TCM.fmt(stats.total) + '</b> recorded · ' + stats.workedDays + ' worked days · ' + stats.review.length + ' days needing review</p><p>' + (stats.hasPrevious ? TCM.sfmt(stats.difference) + ' vs the preceding ' + count + ' full calendar weeks (' + TCM.fmt(stats.previous) + ' recorded). Missing records can affect this comparison.' : 'Comparison unavailable: no punches in the preceding ' + count + ' full calendar weeks.') + '</p>' +
-      '<p><b>' + TCM.fmt(stats.calendarAverage) + '/wk</b> over all ' + count + ' calendar weeks (empty weeks included).<br>' +
-      (stats.recordedAverage == null ? 'No worked weeks recorded.' : TCM.fmt(stats.recordedAverage) + '/wk over ' + stats.recordedWeeks + ' weeks with work; ' + TCM.fmt(stats.dayAverage) + '/worked day.') + '</p>';
+    $("weeklyReview").innerHTML = '<div class="tiles">' + tile("Worked", TCM.fmt(weekly.total), "of " + TCM.fmt(weekly.target) + " · " + TCM.fmt(weekly.remaining) + " remaining") +
+      tile("Vs last week", weekly.hasPrevious ? TCM.sfmt(weekly.difference) : "–", weekly.hasPrevious ? "same point: " + TCM.fmt(weekly.previous) : "no punches to compare") + '</div>';
+    $("periodStats").innerHTML = '<div class="tiles">' + tile("Total", TCM.fmt(stats.total), plural(stats.workedDays, "worked day")) +
+      tile("Vs previous " + count + " weeks", stats.hasPrevious ? TCM.sfmt(stats.difference) : "–", stats.hasPrevious ? TCM.fmt(stats.previous) + " then" : "no punches to compare") +
+      tile("Per week worked", stats.recordedAverage == null ? "–" : TCM.fmt(stats.recordedAverage), TCM.fmt(stats.calendarAverage) + " over all " + count + " calendar weeks") +
+      tile("Per day worked", stats.dayAverage == null ? "–" : TCM.fmt(stats.dayAverage), stats.review.length ? plural(stats.review.length, "day") + " to review" : "nothing to review") + '</div>';
     function clockMinute(n) { return n == null ? '–' : TCM.hhmm(new Date(2000, 0, 1, 0, Math.round(n))); }
-    $("patterns").textContent = stats.patternDays ? 'Median start ' + clockMinute(stats.typicalStart) + ' · finish ' + clockMinute(stats.typicalFinish) + ' · break ' + TCM.fmt(stats.typicalBreak) + '. Based on ' + stats.patternDays + ' completed days without review flags in this period; no-break days count as zero break.' : 'No completed days without review flags in this period yet.';
-    $("reviewDays").innerHTML = review.length ? review.map(function (d) { return '<p>' + dayButton(d) + ' <span class="warn small">' + esc(TCM.reasons(d).join(' · ')) + '</span></p>'; }).join('') : '<p>No flagged days. Unrecorded days and older estimates cannot be detected automatically.</p>';
+    $("patterns").innerHTML = stats.patternDays ? '<div class="tiles">' + tile("Start – finish", clockMinute(stats.typicalStart) + "–" + clockMinute(stats.typicalFinish), "median of " + plural(stats.patternDays, "day")) + tile("Break", TCM.fmt(stats.typicalBreak), "median") + '</div>' : '<p class="muted small">No completed days without review flags in this period yet.</p>';
     var ws = TCM.weekStart(now), byStart = {};
     weeks.forEach(function (w) { byStart[w.start] = w; });
     var cols = [];
@@ -406,46 +495,70 @@ body:has(input:focus) .actionbar{display:none}
     var old = $("trendWeeks"), selected = old ? old.value : String(ws);
     var top = cols.reduce(function (m, w) { return Math.max(m, w.ms, TCM.expected(w.start, TCM.shiftDays(w.start, 7), dailyMs(), marks())); }, H);
     var y = function (ms) { return 74 - ms / top * 68; }, width = cols.length * 24;
-    $("trend").innerHTML = '<h3>Weekly recorded hours</h3><p class="small muted">' + count + ' full weeks plus this week. Scale: 0–' + TCM.fmt(top) + '. Dashed ticks show the target adjusted for marked time off.</p><svg role="group" aria-label="Weekly recorded hours and adjusted targets" preserveAspectRatio="none" style="height:120px" viewBox="0 0 ' + width + ' 90">' +
+    $("trend").innerHTML = '<h3>Weekly recorded hours</h3><p class="small muted">Scale 0–' + TCM.fmt(top) + '. Dashes: target, less marked time off. Tap a bar for its days.</p><svg role="group" aria-label="Weekly recorded hours and adjusted targets" preserveAspectRatio="none" style="height:120px" viewBox="0 0 ' + width + ' 90">' +
       cols.map(function (w, i) {
         var targetY = y(TCM.expected(w.start, TCM.shiftDays(w.start, 7), dailyMs(), marks()));
         return '<g role="button" tabindex="0" data-week="' + w.start + '" aria-label="' + esc(label(w)) + '" aria-pressed="false"><rect x="' + i * 24 + '" y="0" width="24" height="90" style="fill:transparent"/><rect' + (w.start === ws ? ' class="now"' : '') + ' x="' + (i * 24 + 4) + '" y="' + y(w.ms) + '" width="16" height="' + (74 - y(w.ms)) + '"/><line class="target" x1="' + (i * 24 + 2) + '" x2="' + (i * 24 + 22) + '" y1="' + targetY + '" y2="' + targetY + '"/></g>';
-      }).join('') + '</svg><label for="trendWeeks" class="small">Week details</label><select id="trendWeeks" class="trend-select">' + cols.map(function (w) { return '<option value="' + w.start + '"' + (String(w.start) === selected ? ' selected' : '') + '>' + esc(label(w)) + '</option>'; }).join('') + '</select><p id="trendValue" class="small" aria-live="polite"></p><div id="trendDays"></div>';
+      }).join('') + '</svg><label for="trendWeeks" class="small">Week details</label><select id="trendWeeks" class="trend-select">' + cols.map(function (w) { return '<option value="' + w.start + '" data-label="' + esc(label(w)) + '"' + (String(w.start) === selected ? ' selected' : '') + '>' + esc(shortDate(w.start) + ' – ' + shortDate(TCM.shiftDays(w.start, 6)) + ' · ' + TCM.fmt(w.ms)) + '</option>'; }).join('') + '</select><p id="trendValue" class="small" aria-live="polite"></p><div id="trendDays"></div>';
     showTrend();
   }
   function tile(k, v, s, attr) { var tag = attr ? "button" : "div"; return '<' + tag + ' class="tile"' + (attr || "") + '><span class="k">' + esc(k) + '</span><span class="v">' + esc(v) + '</span><span class="s">' + esc(s) + "</span></" + tag + ">"; }
   // The typical lunch of that day, as epoch ms: [out, back in].
   function lunch(day) { return [at(day, TCM.LUNCH_OUT + ":00"), at(day, TCM.LUNCH_IN + ":00")]; }
-  function dayHtml(d, isToday) {
-    var l = lunch(d.key), now = Date.now();
-    // ponytail: six hours straight with no break is nearly always a forgotten lunch.
-    var noBreak = TCM.reasons(d).indexOf("No break?") >= 0;
-    var sources = [].concat.apply([], d.sessions.map(function (s) { return s.sources; }));
-    var origin = TCM.reasons(d).filter(function (r) { return /estimate|Capped|Added/.test(r); }).join(" · ");
-    if (!origin) origin = sources.indexOf("reviewed") >= 0 ? "Reviewed times" : sources.some(function (v) { return !v; }) ? "Origin unknown (older punches)" : sources.length ? "Recorded punches" : "";
-    // The shape of the day: a 06:00-20:00 strip, one block per session, a
-    // tick at the day-end cap. ponytail: fixed window, anything outside it
-    // is clamped to the edge.
+  // The shape of the day: a 06:00-20:00 strip, one block per session, a
+  // tick at the day-end cap. ponytail: fixed window, anything outside it
+  // is clamped to the edge.
+  function dayBar(d, now) {
     var w0 = d.start + 6 * H, pct = function (t) { return Math.max(0, Math.min(100, (t - w0) / (14 * H) * 100)); };
-    var bar = d.sessions.map(function (s) {
+    return '<span class="bar" style="display:block" aria-hidden="true">' + d.sessions.map(function (s) {
       if (s.orphan) return '<i class="orphan" style="left:' + pct(s.end).toFixed(1) + '%;width:2px"></i>';
       var end = s.end != null ? s.end : s.stale ? w0 + 14 * H : now, a = pct(s.start), b = pct(end);
       return '<i' + (s.stale ? ' class="stale"' : s.open ? ' class="open"' : "") + ' style="left:' + a.toFixed(1) + '%;width:' + Math.max(0.5, b - a).toFixed(1) + '%"></i>';
-    }).join("") + '<b style="left:' + pct(d.start + endMin() * 60000).toFixed(1) + '%"></b>';
-    return '<div class="day' + (d.stale ? " stale" : "") + '"><div class="dayhead"><b>' + (isToday ? "Sessions" : esc(dateLabel(d.start))) + '</b><button class="btn" id="edit-' + d.key + '" data-edit="' + d.key + '" aria-expanded="false" aria-controls="editor-' + d.key + '">Edit</button></div>' +
-      '<div class="daymeta"><span class="muted">' + TCM.fmt(d.ms) + (d.breaks ? " · break " + TCM.fmt(d.breaks) : noBreak ? ' · <span class="warn">no break?</span>' : "") +
-      (origin ? ' · ' + esc(origin) : '') +
-      (d.mark ? ' · <span class="mark">' + (d.mark === "half" ? "half day" : "day off") + '</span>' : "") + '</span></div><div class="bar" aria-hidden="true">' + bar + '</div>' +
+    }).join("") + '<b style="left:' + pct(d.start + endMin() * 60000).toFixed(1) + '%"></b></span>';
+  }
+  function markName(d) { return d.mark === "half" ? "Half day" : d.mark === "off" ? "Day off" : ""; }
+  // Today, spelled out. The only day whose sessions show without a tap.
+  function todayHtml(d, now) {
+    return '<div class="day"><div class="dayhead"><b>' + (d.sessions.length ? TCM.fmt(d.ms) : "No sessions yet today") + '</b><button class="btn" id="edit-' + d.key + '" data-edit="' + d.key + '" aria-expanded="false" aria-controls="editor-' + d.key + '">Edit</button></div>' +
+      '<div class="daymeta"><span class="muted">' + esc([d.breaks ? "break " + TCM.fmt(d.breaks) : "", markName(d)].concat(TCM.reasons(d)).filter(Boolean).join(" · ")) + '</span></div>' + dayBar(d, now) +
       d.sessions.map(function (s) {
-        return '<div class="readsess"><span>' + (s.start == null ? "Missing start" : TCM.hhmm(s.start)) + '–' + (s.end == null ? (s.stale ? "Missing end" : "Now") : TCM.hhmm(s.end)) + '</span><span class="muted">' + (s.open && !s.stale ? "Running" : s.stale ? "Needs correction" : s.orphan ? "Missing clock-in" : TCM.fmt(s.ms)) + '</span></div>';
-      }).join("") +
-      '<div class="editor" id="editor-' + d.key + '" data-day="' + d.key + '" hidden><p class="editor-note">Times save automatically. Mark time off using “Add a day / mark time off” below.</p>' +
+        return '<div class="readsess"><span>' + (s.start == null ? "Missing start" : TCM.hhmm(s.start)) + '–' + (s.end == null ? "Now" : TCM.hhmm(s.end)) + '</span><span class="muted">' + (s.open ? "Running" : s.orphan ? "Missing clock-in" : TCM.fmt(s.ms)) + '</span></div>';
+      }).join("") + editorHtml(d, now) + '</div>';
+  }
+  // Any other day: one line, the whole of it a button that opens the editor.
+  function dayRow(d, now) {
+    var name = esc(dateLabel(d.start, { weekday: "short" }) + " " + new Date(d.start).getDate()), flags = TCM.reasons(d);
+    if (d.key === TCM.dayKey(now)) return '<div class="day"><button class="dayrow" data-view="today"><b>' + name + '</b><span class="none">Today</span><span>›</span></button></div>';
+    var notes = (d.sessions.length && d.mark ? '<span class="mark">' + markName(d) + '</span> ' : "") + (flags.length ? '<span class="warn">' + esc(flags.join(" · ")) + '</span>' : "");
+    return '<div class="day"><button class="dayrow" id="edit-' + d.key + '" data-edit="' + d.key + '" aria-expanded="false" aria-controls="editor-' + d.key + '"><b>' + name + '</b>' +
+      (d.sessions.length ? dayBar(d, now) + '<span>' + TCM.fmt(d.ms) + '</span>' : '<span></span><span class="' + (d.mark ? "mark" : "none") + '">' + (markName(d) || "–") + '</span>') +
+      (notes ? '<span class="flags">' + notes + '</span>' : "") + '</button>' + editorHtml(d, now) + '</div>';
+  }
+  // A session to add on that day, or null: 09:00-17:00 on an empty day, else
+  // the hour after the last clock-out. Never in the future.
+  function sessionToAdd(d, now) {
+    var last = d.sessions[d.sessions.length - 1];
+    if (last && last.end == null) return null;
+    var a = last ? last.end : at(d.key, "09:00"), b = Math.min(last ? a + H : at(d.key, "17:00"), now);
+    return b > a && TCM.dayKey(b) === d.key ? [a, b] : null;
+  }
+  function editorHtml(d, now) {
+    var l = lunch(d.key), label = esc(dateLabel(d.start)), add = sessionToAdd(d, now);
+    var sources = [].concat.apply([], d.sessions.map(function (s) { return s.sources; }));
+    var origin = !sources.length || TCM.reasons(d).length ? "" : sources.indexOf("reviewed") >= 0 ? "Reviewed times" : sources.some(function (v) { return !v; }) ? "Origin unknown (older punches)" : "Recorded punches";
+    var info = [d.breaks ? "Break " + TCM.fmt(d.breaks) : "", origin, sources.length ? "Changes save automatically" : ""].filter(Boolean).join(" · ");
+    return '<div class="editor" id="editor-' + d.key + '" data-day="' + d.key + '" hidden>' + (info ? '<p class="editor-note">' + info + '</p>' : "") +
       d.sessions.map(function (s, i) {
         var spansLunch = s.start != null && s.start < l[0] && (s.end == null ? now : s.end) > l[1];
         return '<div class="sess">' + timeInput(d.key, "in", s.start, i) + timeInput(d.key, "out", s.end, i) +
-          (spansLunch ? '<button class="x" data-split="' + d.key + '">Add lunch break</button>' : "") +
-          '<button class="x" aria-label="Delete session ' + (i + 1) + ' on ' + esc(dateLabel(d.start)) + '" data-del data-start="' + (s.start == null ? "" : s.start) + '" data-end="' + (s.end == null ? "" : s.end) + '">Delete</button></div>';
-      }).join("") + (d.sessions.length ? '<p class="editor-note">Add lunch break records 12:00–14:00; adjust the times afterward.</p>' : '<p class="editor-note">No punches on this marked day.</p>') + (d.sessions.length ? '<button class="btn" data-reviewed="' + d.key + '">Confirm day’s times</button>' : '') + '</div></div>';
+          (spansLunch ? '<button class="x" data-split="' + d.key + '">Add lunch 12:00–14:00</button>' : "") +
+          '<button class="x" aria-label="Delete session ' + (i + 1) + ' on ' + label + '" data-del data-start="' + (s.start == null ? "" : s.start) + '" data-end="' + (s.end == null ? "" : s.end) + '">Delete</button></div>';
+      }).join("") +
+      '<div class="seg">' + (TCM.reasons(d).length ? '<button class="btn" data-reviewed="' + d.key + '">Confirm day’s times</button>' : "") +
+      (add ? '<button class="btn" id="add-' + d.key + '" data-add="' + add.join() + '">+ Add ' + TCM.hhmm(add[0]) + '–' + TCM.hhmm(add[1]) + '</button>' : "") + '</div>' +
+      '<div class="seg" role="group" aria-label="Expected work on ' + label + '">' + [["", "Normal day"], ["half", "Half day off"], ["off", "Day off"]].map(function (o) {
+        return '<button class="btn" id="mark-' + d.key + '-' + o[0] + '" data-mark="' + o[0] + '" data-for="' + d.key + '" aria-pressed="' + ((d.mark || "") === o[0]) + '">' + o[1] + '</button>';
+      }).join("") + '</div></div>';
   }
   function timeInput(day, k, t, i) {
     return '<label>' + (k === "in" ? "Clock in" : "Clock out") + '<input id="time-' + day + '-' + i + '-' + k + '" type="time" data-day="' + day + '" data-k="' + k + '" data-t="' + (t == null ? "" : t) + '" value="' + (t == null ? "" : TCM.hhmm(t)) + '"></label>';
@@ -456,7 +569,7 @@ body:has(input:focus) .actionbar{display:none}
     if (!editor || !button) return;
     editor.hidden = !open;
     button.setAttribute("aria-expanded", String(open));
-    button.textContent = open ? "Done" : "Edit";
+    if (button.matches(".btn")) button.textContent = open ? "Done" : "Edit";
   }
   document.querySelector("main").addEventListener("click", function (e) {
     var button = e.target.closest("[data-edit]");
@@ -466,7 +579,7 @@ body:has(input:focus) .actionbar{display:none}
     var select = $("trendWeeks");
     if (value != null) select.value = value;
     if (select.selectedIndex < 0) select.selectedIndex = select.options.length - 1;
-    var text = select.options[select.selectedIndex].textContent;
+    var text = select.options[select.selectedIndex].dataset.label;
     if ($("trendValue").textContent !== text) $("trendValue").textContent = text;
     var start = +select.value, now = Date.now();
     var list = TCM.days(events, now, marks()).filter(function (d) { return d.start >= start && d.start < TCM.shiftDays(start, 7); });
@@ -482,16 +595,11 @@ body:has(input:focus) .actionbar{display:none}
 
   $("trendPeriod").onchange = function () { render(); };
   $("reviewShortcut").onclick = function () {
-    $("trends").open = true; $("reviewHeading").focus(); $("reviewHeading").scrollIntoView({ block: "start" });
+    showView("history"); $("review").open = true; $("reviewHeading").focus();
   };
   document.querySelector("main").addEventListener("click", function (e) {
     var jump = e.target.closest("[data-jump]"), confirmDay = e.target.closest("[data-reviewed]");
-    if (jump) {
-      var button = $("edit-" + jump.dataset.jump);
-      if (!button) return;
-      var week = button.closest("details"); if (week) week.open = true;
-      toggleEditor(jump.dataset.jump, true); button.focus({ preventScroll: true }); button.scrollIntoView({ block: "center" });
-    }
+    if (jump) goTo(jump.dataset.jump);
     if (confirmDay) {
       events.forEach(function (event) { if (TCM.dayKey(event.t) === confirmDay.dataset.reviewed) event.reviewed = true; });
       save();
@@ -507,17 +615,17 @@ body:has(input:focus) .actionbar{display:none}
     events.push.apply(events, added);
     save();
     var last = added[added.length - 1];
-    $("toastText").textContent = added.length > 1 ? "Recorded a typical day, out at " + TCM.hhmm(last.t)
-      : (last.k === "in" ? "Clocked in " : "Clocked out ") + TCM.hhmm(last.t);
-    undo = added; $("toast").hidden = false;
+    toast(added.length > 1 ? "Recorded a typical day, out at " + TCM.hhmm(last.t)
+      : (last.k === "in" ? "Clocked in " : "Clocked out ") + TCM.hhmm(last.t), function () { remove(added); });
+  }
+  function remove(list) { list.forEach(function (e) { var i = find(e.k, e.t); if (i >= 0) events.splice(i, 1); }); }
+  function toast(text, onUndo) {
+    $("toastText").textContent = text; undo = onUndo; $("toast").hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 10000);
   }
   function hideToast() { undo = null; $("toast").hidden = true; }
   $("punch").onclick = function () { punch(Date.now()); };
-  $("undo").onclick = function () {
-    (undo || []).forEach(function (e) { var i = find(e.k, e.t); if (i >= 0) events.splice(i, 1); });
-    hideToast(); save();
-  };
+  $("undo").onclick = function () { if (undo) undo(); hideToast(); save(); };
   document.querySelector("main").addEventListener("change", function (e) {
     var el = e.target;
     if (!el.dataset.day || el.type !== "time" || !el.value) return;
@@ -534,50 +642,57 @@ body:has(input:focus) .actionbar{display:none}
   });
   document.querySelector("main").addEventListener("click", function (e) {
     var el = e.target.closest("[data-del]");
-    if (!el || !confirm("Delete this session?")) return;
+    if (!el) return;
+    var gone = [];
     [["in", el.dataset.start], ["out", el.dataset.end]].forEach(function (p) {
       var i = p[1] === "" ? -1 : find(p[0], +p[1]);
-      if (i >= 0) events.splice(i, 1);
+      if (i >= 0) gone.push(events.splice(i, 1)[0]);
     });
     save();
+    toast("Session deleted", function () { gone.forEach(function (e) { if (find(e.k, e.t) < 0) events.push(e); }); });
   });
-  // The balance tile: count from today on, or back to all time.
-  $("tiles").addEventListener("click", function (e) {
-    if (!e.target.closest("[data-since]")) return;
-    if (!confirm(since() ? "Count the balance over all time again?" : "Count the balance from today on? Earlier days stay in the history.")) return;
-    if (since()) localStorage.removeItem("tcm-since"); else localStorage.setItem("tcm-since", TCM.dayStart(Date.now()));
-    save();
-  });
-  $("target").value = target();
+  $("sinceDate").onchange = function () { if (this.value) localStorage.setItem("tcm-since", at(this.value, "00:00")); else localStorage.removeItem("tcm-since"); save(); };
+  $("sinceClear").onclick = function () { localStorage.removeItem("tcm-since"); save(); };
   $("target").onchange = function () { localStorage.setItem("tcm-target", this.value); save(); };
-  $("dayEnd").value = endHHMM();
   $("dayEnd").onchange = function () { if (this.value) localStorage.setItem("tcm-end", this.value); else localStorage.removeItem("tcm-end"); save(); };
   $("badge").onclick = function () { Notification.requestPermission().then(render, render); };
-  $("addDate").value = TCM.dayKey(Date.now());
-  $("addDay").onclick = function () {
-    var day = $("addDate").value;
-    if (!day) return;
-    events.push({ k: "in", t: at(day, "09:00"), source: "manual" }, { k: "out", t: at(day, "17:00"), source: "manual" });
-    save();
-    var button = $("edit-" + day);
-    if (button) {
-      var week = button.closest("details"); if (week) week.open = true;
-      toggleEditor(day, true);
-      button.scrollIntoView({ block: "center" });
-      button.focus({ preventScroll: true });
+
+  // --- history navigation, sessions and marks
+  $("prevMonth").onclick = function () { setMonth(TCM.monthStart(month, -1)); };
+  $("nextMonth").onclick = function () { setMonth(TCM.monthStart(month, 1)); };
+  $("thisMonth").onclick = function () { setMonth(TCM.monthStart(Date.now())); };
+  $("go").onclick = function () { if ($("goDate").value) goTo($("goDate").value); };
+  // Set or clear ("") the same mark on some days; returns the way back.
+  function setMarks(days, kind) {
+    var m = marks(), before = days.map(function (d) { return m[d]; });
+    function write(value) {
+      var now = marks();
+      days.forEach(function (d, i) { var v = value(i); if (v) now[d] = v; else delete now[d]; });
+      localStorage.setItem("tcm-days", JSON.stringify(now));
     }
-  };
-  // Mark the chosen date; the same mark again removes it.
-  function mark(kind) {
-    var day = $("addDate").value;
-    if (!day) return;
-    var m = marks();
-    if (m[day] === kind) delete m[day]; else m[day] = kind;
-    localStorage.setItem("tcm-days", JSON.stringify(m));
-    save();
+    write(function () { return kind; }); save();
+    return function () { write(function (i) { return before[i]; }); };
   }
-  $("markHalf").onclick = function () { mark("half"); };
-  $("markOff").onclick = function () { mark("off"); };
+  document.querySelector("main").addEventListener("click", function (e) {
+    var el = e.target.closest("[data-view],[data-add],[data-mark],[data-weekoff],[data-weekclear]"), d = el && el.dataset, days;
+    if (!el) return;
+    if (d.view) {
+      if (el.id === "weekTile") { setMonth(TCM.monthStart(Date.now())); $("history").querySelector(".thisweek").open = true; }
+      showView(d.view);
+    }
+    else if (d.add) {
+      var t = d.add.split(",");
+      events.push({ k: "in", t: +t[0], source: "manual" }, { k: "out", t: +t[1], source: "manual" }); save();
+    }
+    else if (d.mark != null) setMarks([d.for], d.mark);
+    else if (d.weekoff) {
+      days = TCM.freeDays(+d.weekoff, TCM.days(events, Date.now(), marks()));
+      toast(plural(days.length, "day") + " marked off", setMarks(days, "off"));
+    } else {
+      var m = marks(); days = TCM.weekdays(+d.weekclear).filter(function (k) { return m[k] === "off"; });
+      toast(plural(days.length, "day") + " off cleared", setMarks(days, ""));
+    }
+  });
   function download(text, type, ext) {
     var a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: type }));
