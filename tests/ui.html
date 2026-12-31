@@ -86,6 +86,19 @@
       check(!small.length, "Visible controls in " + view + " have at least 44px height " + small.map(el=>el.id||el.className));
     }
     check(d.querySelector("#syncOn").hidden && !d.querySelector("#syncForm").hidden, "Disconnected backup shows only the connection form");
+    var sent=[], put=null, realFetch=w.fetch, until=async function(ok,msg){for(var i=0;i<100&&!ok();i++)await new Promise(r=>setTimeout(r,20));check(ok(),msg);};
+    w.fetch=async function(url,o){ if(o.method==="PUT"){put=JSON.parse(o.body);sent.push(atob(put.content));return{ok:true,status:200,json:async()=>({content:{sha:"s"+sent.length}})};}
+      if(!url.includes("/contents/"))return{ok:true,status:200,json:async()=>({})}; return put?{ok:true,status:200,json:async()=>({sha:"s"+sent.length,content:put.content})}:{ok:false,status:404,json:async()=>({})}; };
+    d.querySelector("#syncBox").open=true; d.querySelector("#syncRepo").value="me/backup"; d.querySelector("#syncToken").value="tok"; click(w,"#syncConnect");
+    await until(()=>!d.querySelector("#syncCodeBox").hidden,"An empty repository shows a recovery code");
+    check(/^tcm1-[\w-]{43}$/.test(d.querySelector("#syncCode").value)&&!sent.length,"Nothing is sent before the code is saved");
+    check(d.documentElement.scrollWidth<=w.innerWidth,"The recovery code fits a narrow screen");
+    check(!Array.from(d.querySelectorAll("#syncCodeBox button,#syncCodeBox input")).filter(el=>el.getBoundingClientRect().height<44).length,"Recovery code controls are at least 44px high");
+    click(w,"#syncSaved"); await until(()=>d.querySelector("#syncState").className==="s ok","The encrypted backup connects");
+    check(sent.length===1&&sent[0].includes("tiny-clock/v1")&&!sent[0].includes("events"),"What leaves is encrypted");
+    check(d.querySelector("#syncCodeBox").hidden&&!d.querySelector("#syncCode").value&&!d.querySelector("#syncOn").hidden&&d.querySelector("#syncRepoName").textContent.includes("🔒"),"The code is gone from the page once saved");
+    check(!!(await w.TCMCrypt.store.load())&&!(await w.TCMCrypt.store.load()).extractable,"The key is stored and cannot be read back");
+    click(w,"#syncOff"); check(!d.querySelector("#syncForm").hidden,"Disconnecting brings the form back"); w.fetch=realFetch; d.querySelector("#syncRepo").value="";
     var repo=d.querySelector("#syncRepo"); repo.focus();
     check((w.getComputedStyle(d.querySelector(".actionbar")).display === "none") === w.matchMedia("(pointer:coarse)").matches, "The bottom bar leaves room for a touch keyboard only"); repo.blur();
     check(w.getComputedStyle(d.querySelector("#punch")).display === "none", "The clock button belongs to Today");

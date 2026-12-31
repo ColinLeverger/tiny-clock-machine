@@ -2,7 +2,7 @@
  * The deploy workflow stamps VERSION with the commit SHA; old caches are
  * swept on activate and the page reloads once when a new worker takes over. */
 var VERSION = "tcm-dev";
-var SHELL = ["./", "index.html", "js/clock.js", "js/sync.js", "manifest.webmanifest",
+var SHELL = ["./", "index.html", "js/clock.js", "js/crypto.js", "js/sync.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", function (e) {

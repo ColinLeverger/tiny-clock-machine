@@ -191,8 +191,8 @@ takes it the next time it comes to the front.
 Browser storage is a strong default, not a guarantee: deleting the
 home-screen icon, replacing the phone, or clearing Safari data loses it. The
 backup pushes the log, the settings and the day marks to one file in a
-**private** repository you own, using the GitHub Contents API, after every
-change.
+**private** repository you own, using the GitHub Contents API. In a new, empty
+repository that file is **encrypted on the device** (see below).
 
 1. Create a private repository (initialise it with a README so `main` exists).
 2. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new)
@@ -201,10 +201,36 @@ change.
    push fails, and the warning under the button is the only thing that says
    so. Reconnect with a new token when that happens.
 3. In the app, open *Settings → ☁ GitHub backup*, enter `owner/repository` and the
-   token, **Connect**. If the repo already has a `tiny-clock.json` the two
-   copies are merged.
+   token, **Connect**. The app shows a **recovery code** once: put it in a
+   password manager, then confirm. On every other device, enter the same
+   repository, a token and that code; the two copies are merged.
 
-From then on each change is pushed two seconds later (or when the app goes to
+### Encryption
+
+- **What**: AES-256-GCM through WebCrypto, one random 256-bit key, a new IV per
+  push, padded to 4 KB so the size does not count punches. It is symmetric,
+  so there is no key exchange for a quantum computer to break.
+- **The key** is stored in IndexedDB as a non-extractable `CryptoKey`. The
+  recovery code is the only other copy. Lose it and every device, and the
+  backup is unreadable for good.
+- **Sent about once a day**, at the first opening after a random time between
+  9:00 and 20:00: a commit two seconds after each punch would give the hours
+  away. Changes from another device therefore show up later; **↻ Sync now**
+  sends or fetches at once. The time of that one commit stays visible.
+- **It does not cover** the punches in this browser's localStorage, a script
+  running on the same origin, or a modified version of the app itself.
+- A file that is not encrypted, or does not decrypt, is refused and never
+  overwritten.
+
+**Moving from a plain backup**: its git history keeps the old punches, so use a
+new repository. Export a JSON, *Disconnect* (the punches stay in the browser),
+connect the new repository, then do the same on each device with the code.
+Check the restore in a private window before deleting the old repository.
+A repository that already holds a plain file keeps working, in clear.
+
+### How it syncs
+
+With a plain file, each change is pushed two seconds later (or when the app goes to
 the background) as a commit to `tiny-clock.json`. A fresh browser with the
 same repo and token **loads the file back on start**. A browser with nothing
 unsaved checks GitHub whenever it comes to the front and takes the newer
@@ -255,8 +281,9 @@ deleted icon or a lost phone. Connect the backup, or export now and then.
 ```
 index.html            page, styles and app code (one file)
 js/clock.js           pure maths: events -> sessions -> days -> weeks
+js/crypto.js          encryption of the GitHub copy, key storage
 js/sync.js            GitHub Contents API backup (push after change, pull when empty)
-tests/                node tests/clock.test.js && node tests/sync.test.js
+tests/                node --test tests/*.test.js
 sw.js                 offline cache, stamped with the commit SHA on deploy
 manifest.webmanifest  PWA install
 icons/                app icons
@@ -265,8 +292,7 @@ icons/                app icons
 
 ## UI checks
 
-Run `node --test tests/clock.test.js tests/sync.test.js` for clock and sync
-logic. With the local server running, open `http://localhost:8000/tests/ui.html`
+Run `node --test tests/*.test.js` for clock, sync and encryption logic. With the local server running, open `http://localhost:8000/tests/ui.html`
 for browser checks covering punches, Undo, time edits, lunch splits, deletion,
 focus preservation, chart and period selection, review navigation and confirmation,
 narrow widths and larger text. Fixtures

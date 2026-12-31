@@ -3,8 +3,11 @@
  * that is a bare punch list still loads). Pushed after every change with the
  * file sha, so two devices cannot silently overwrite each other; pulled back
  * when this browser has nothing. First connect merges both copies; a refused
- * push (another device wrote in between) is merged three ways and retried. */
+ * push (another device wrote in between) is merged three ways and retried.
+ * A new repository gets an encrypted file (crypto.js), sent about once a day:
+ * a commit two seconds after each punch would give the hours away. */
 var TCMSync = (function (root) {
+  var Crypt = root.TCMCrypt || require("./crypto.js");
   var KEY = "tcm-sync", PATH = "tiny-clock.json";
   // ponytail: branch is always main; add an input if a repo ever needs another.
   var BRANCH = "main";
@@ -90,10 +93,17 @@ var TCMSync = (function (root) {
       .replace(/[^\x00-\x7f]/g, function (c) { return "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); });
   }
 
+  // When the next automatic push of an encrypted copy may leave: tomorrow, at a
+  // random time between 9:00 and 20:00, so that it does not follow the punches.
+  function nextSlot(now) {
+    var d = new Date(now);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 9).getTime() + Math.floor(Math.random() * 11 * 3600000);
+  }
+
   // opts: getEvents() -> list, setEvents(list) (persist without re-syncing),
   //       getExtra() -> {settings, days}, setExtra(extra), onStatus(kind, text)
   function create(opts) {
-    var cfg = load(), timer = null, busy = false, rev = 0;
+    var cfg = load(), timer = null, busy = false, rev = 0, key = null;
     function save() { if (cfg) root.localStorage.setItem(KEY, JSON.stringify(cfg)); else root.localStorage.removeItem(KEY); }
     function status(kind, text) { opts.onStatus(kind, text); }
     function when(t) { return new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
@@ -111,12 +121,27 @@ var TCMSync = (function (root) {
       if (!r.ok) { var e = new Error(data.message || "GitHub returned " + r.status); e.status = r.status; throw e; }
       return data;
     }
-    async function remote() {
+    async function read() {
       var f = await api("GET");
-      if (!f) return null;
-      var doc = parse(atob(f.content.replace(/\s/g, "")));
+      return f && { sha: f.sha, text: atob(f.content.replace(/\s/g, "")) };
+    }
+    // Strict both ways: never push without the key, never accept a plain file
+    // where an encrypted one is expected.
+    function needKey() { if (!key) throw new Error("Encryption key missing on this device: disconnect, then reconnect with your recovery code"); }
+    async function decode(f) {
+      var text = f.text, sealed = Crypt.isSealed(text);
+      if (cfg.enc) {
+        needKey();
+        if (!sealed) throw new Error("The GitHub copy is not encrypted any more, refusing it");
+        text = await Crypt.open(key, text);
+      } else if (sealed) throw new Error("The GitHub copy is encrypted: disconnect, then reconnect with your recovery code");
+      var doc = parse(text);
       return { sha: f.sha, events: doc.events, extra: doc.extra };
     }
+    async function remote() { var f = await read(); return f && decode(f); }
+    // Plain copies go out after every change, encrypted ones at their slot.
+    function due() { return !cfg.enc || !cfg.next || Date.now() >= cfg.next; }
+    function waiting() { status("dirty", "Saved here, next send " + new Date(cfg.next).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })); }
     function conflict(e) { return e.status === 409 || e.status === 422; }
     function fail(e) {
       if (conflict(e)) status("conflict", "GitHub copy changed elsewhere: ⬆ overwrite it or ⬇ take it");
@@ -126,9 +151,15 @@ var TCMSync = (function (root) {
     function acked(sha, list, x) { cfg.sha = sha; cfg.base = union(list, []); cfg.baseExtra = x; cfg.at = Date.now(); save(); }
     async function put(sha, keepalive) {
       var list = union(opts.getEvents(), []), x = extra();
-      var body = { message: "Punch log", content: btoa(serialize(list, x)), branch: BRANCH };
+      var text = serialize(list, x);
+      // Encrypting is asynchronous: a page closed right now may not send. It
+      // stays dirty and goes out next time, the punches are in this browser.
+      if (cfg.enc) { needKey(); text = await Crypt.seal(key, text); }
+      var body = { message: "Punch log", content: btoa(text), branch: BRANCH };
       if (sha) body.sha = sha;
       var res = await api("PUT", body, keepalive);
+      if (!res) throw new Error("GitHub cannot write to " + cfg.repo + ": check the repository and the token");
+      if (cfg.enc) cfg.next = nextSlot(Date.now());
       acked(res.content.sha, list, x);
     }
     function take(r) {
@@ -183,8 +214,11 @@ var TCMSync = (function (root) {
     }
     // Local is clean and GitHub moved on (another device wrote): take it.
     // Nothing local can be lost, everything here was already acknowledged.
+    // An encrypted copy can wait a day to leave: meanwhile what the other
+    // device sent is merged in here, without pushing.
     async function refresh() {
-      if (!cfg || busy || cfg.dirty || (root.navigator && root.navigator.onLine === false)) return;
+      if (!cfg || busy || (root.navigator && root.navigator.onLine === false)) return;
+      if (cfg.dirty) { if (!cfg.enc) return; if (due()) return push(false); }
       busy = true;
       try {
         var r = await remote();
@@ -192,20 +226,52 @@ var TCMSync = (function (root) {
         // would erase it, so its own push merges the two instead.
         if (cfg && !cfg.dirty && r && r.sha !== cfg.sha) { take(r); status("ok", "Loaded from GitHub " + when(cfg.at)); }
         else if (cfg && !cfg.dirty && r) { status("ok", "Up to date with GitHub " + when(Date.now())); sendBack(r); }
+        else if (cfg && cfg.enc && r) {
+          if (r.sha !== cfg.sha) {
+            opts.setEvents(merge(cfg.base || [], opts.getEvents(), r.events));
+            opts.setExtra(mergeExtra3(cfg.baseExtra || cleanExtra(), extra(), r.extra));
+            acked(r.sha, r.events, r.extra);
+          }
+          if (!due()) waiting();
+        }
       } catch (e) { fail(e); }
       finally { busy = false; }
-      if (cfg && cfg.dirty) { clearTimeout(timer); timer = setTimeout(function () { push(false); }, 2000); }
+      if (cfg && cfg.dirty && due()) { clearTimeout(timer); timer = setTimeout(function () { push(false); }, 2000); }
     }
+    // The button: send what waits, or look for news.
+    function now() { return cfg && cfg.dirty ? push(false) : refresh(); }
     // First connection: merge both copies (GitHub's settings and marks win,
     // the usual case being a new device with defaults), then push the result.
-    async function connect(repo, token) {
-      repo = (repo || "").trim(); token = (token || "").trim();
+    // An empty repository is encrypted: with `code` when given, else with a new
+    // key whose code goes through onCode(code), resolved once it is written
+    // down. A repository that already holds a plain file stays plain.
+    async function connect(repo, token, code, onCode) {
+      repo = (repo || "").trim(); token = (token || "").trim(); code = (code || "").trim();
       if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("Repository must be owner/name");
       if (!token) throw new Error("Token is required");
-      cfg = { repo: repo, token: token, sha: null, dirty: true }; save();
+      var given = code ? await Crypt.importCode(code) : null, r = null;
+      // enc until proven plain: a reload half-way must never push in clear.
+      cfg = { repo: repo, token: token, sha: null, dirty: true, enc: true }; key = given;
       busy = true; status("syncing", "Connecting…");
-      var r;
-      try { r = await remote(); } catch (e) { cfg = null; save(); fail(e); throw e; }
+      try {
+        var f = await read();
+        if (f && !Crypt.isSealed(f.text)) {
+          if (given) throw new Error("This repository holds an unencrypted copy, and its history would keep it: use a new, empty one");
+          cfg.enc = false;
+        } else if (f && !given) throw new Error("This backup is encrypted: enter its recovery code");
+        else if (!f) {
+          var found = await root.fetch("https://api.github.com/repos/" + repo, { method: "GET", headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+          if (!found.ok) throw new Error("Repository not found, or this token has no access to it");
+          if (!given) {
+            code = Crypt.newCode();
+            await onCode(code);
+            key = await Crypt.importCode(code);
+          }
+        }
+        if (f) r = await decode(f);
+        if (cfg.enc) await Crypt.store.save(key);
+        save();
+      } catch (e) { cfg = null; key = null; save(); fail(e); throw e; }
       finally { busy = false; }
       if (r) {
         opts.setEvents(union(opts.getEvents(), r.events));
@@ -214,26 +280,36 @@ var TCMSync = (function (root) {
       }
       return push(false);
     }
-    function disconnect() { clearTimeout(timer); cfg = null; save(); status("off", "Not connected"); }
+    function disconnect() {
+      clearTimeout(timer);
+      if (cfg && cfg.enc) Crypt.store.clear().catch(function () {});
+      cfg = null; key = null; save(); status("off", "Not connected");
+    }
     function changed() {
       if (!cfg) return;
-      rev++; cfg.dirty = true; save(); status("dirty", "Waiting to save…");
-      clearTimeout(timer); timer = setTimeout(function () { push(false); }, 2000);
+      rev++; cfg.dirty = true; save(); clearTimeout(timer);
+      if (!due()) return waiting();
+      status("dirty", "Waiting to save…");
+      timer = setTimeout(function () { push(false); }, 2000);
     }
-    function flush() { if (cfg && cfg.dirty && !busy) return push(false, true); }
+    function flush() { if (cfg && cfg.dirty && !busy && due()) return push(false, true); }
     function start() {
       root.addEventListener("pagehide", flush);
       root.addEventListener("online", flush);
-      if (root.document) root.document.addEventListener("visibilitychange", function () { if (root.document.hidden) flush(); else if (cfg && cfg.dirty) push(false); else refresh(); });
+      if (root.document) root.document.addEventListener("visibilitychange", function () { if (root.document.hidden) flush(); else if (cfg && cfg.dirty && due()) push(false); else refresh(); });
       if (!cfg) { status("off", "Not connected"); return; }
-      if (!opts.getEvents().length) return pull();
-      if (cfg.dirty) return push(false);
-      status("ok", "Saved to GitHub" + (cfg.at ? " " + when(cfg.at) : ""));
+      if (!cfg.enc || key) return resume();
+      return Crypt.store.load().then(function (k) { if (!cfg) return; key = k || null; needKey(); return resume(); }).catch(fail);
+    }
+    function resume() {
+      if (!opts.getEvents().length && !(cfg.enc && cfg.dirty)) return pull();
+      if (cfg.dirty && due()) return push(false);
+      if (!cfg.dirty) status("ok", "Saved to GitHub" + (cfg.at ? " " + when(cfg.at) : ""));
       return refresh();
     }
     return { config: function () { return cfg; }, connect: connect, disconnect: disconnect, changed: changed,
-      push: push, pull: pull, refresh: refresh, flush: flush, start: start };
+      push: push, pull: pull, refresh: refresh, flush: flush, start: start, now: now };
   }
-  return { create: create, union: union, merge: merge, cleanExtra: cleanExtra, mergeExtra: mergeExtra, mergeExtra3: mergeExtra3, parse: parse, serialize: serialize, PATH: PATH };
+  return { create: create, union: union, merge: merge, cleanExtra: cleanExtra, mergeExtra: mergeExtra, mergeExtra3: mergeExtra3, parse: parse, serialize: serialize, nextSlot: nextSlot, PATH: PATH };
 })(typeof window !== "undefined" ? window : globalThis);
 if (typeof module !== "undefined") module.exports = TCMSync;

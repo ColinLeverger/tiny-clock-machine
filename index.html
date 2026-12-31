@@ -255,11 +255,20 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     <div class="pad" id="syncForm">
       <input aria-label="GitHub repository (owner/repository)" id="syncRepo" placeholder="owner/private-repo" autocapitalize="none" autocorrect="off">
       <input aria-label="GitHub access token" id="syncToken" type="password" placeholder="github_pat_…" autocomplete="off">
+      <input aria-label="Recovery code (only if this backup already exists)" id="syncCodeIn" type="password" placeholder="Recovery code, if you have one" autocomplete="off">
       <button class="btn" id="syncConnect">Connect</button>
-      <p class="muted small" style="flex-basis:100%;margin:0">A private repo and a fine-grained token with <i>Contents: read and write</i> on that repo only. Punches, settings and day marks are pushed to <code>tiny-clock.json</code> after every change and loaded back when this browser is empty.</p>
+      <p class="muted small" style="flex-basis:100%;margin:0">A private repo and a fine-grained token with <i>Contents: read and write</i> on that repo only. Punches, settings and day marks go to <code>tiny-clock.json</code>. In an empty repo they are encrypted and sent about once a day. On another device, enter the recovery code you got the first time.</p>
+    </div>
+    <div class="pad" id="syncCodeBox" hidden>
+      <p style="flex-basis:100%;margin:0"><b>Your recovery code.</b> Shown only this once. Keep it in your password manager: each new device asks for it, and nobody can read the backup without it, you included.</p>
+      <input aria-label="Your recovery code" id="syncCode" readonly>
+      <button class="btn" id="syncCopy">Copy</button>
+      <button class="btn" id="syncSaved">I saved it, encrypt</button>
+      <button class="btn" id="syncCancel">Cancel</button>
     </div>
     <div class="pad" id="syncOn" hidden>
       <span id="syncRepoName" class="muted"></span>
+      <button class="btn" id="syncNow" title="Send what is waiting, or fetch the latest copy">↻ Sync now</button>
       <button class="btn" id="syncPush" title="Overwrite the GitHub copy with this device">⬆ Push</button>
       <button class="btn" id="syncPull" title="Replace this device with the GitHub copy">⬇ Pull</button>
       <button class="btn" id="syncOff">Disconnect</button>
@@ -278,6 +287,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
 </main>
 
 <script src="js/clock.js"></script>
+<script src="js/crypto.js"></script>
 <script src="js/sync.js"></script>
 <script>
 (function () {
@@ -338,7 +348,7 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
       var el = $("syncState"); el.textContent = text; el.className = "s " + kind;
       var on = !!sync.config();
       $("syncForm").hidden = on; $("syncOn").hidden = !on;
-      if (on) $("syncRepoName").textContent = sync.config().repo;
+      if (on) $("syncRepoName").textContent = (sync.config().enc ? "🔒 " : "") + sync.config().repo;
       foot();
     }
   });
@@ -349,7 +359,8 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
       " · last export " + (ex ? Math.round((Date.now() - ex) / TCM.DAY) + " d ago" : "never");
     // Loud when the backup has been failing for a day, or never worked: an
     // expired token is the usual cause and nothing else would show it.
-    var bad = cfg && cfg.dirty && Date.now() - (cfg.at || 0) > TCM.DAY;
+    // An encrypted copy waits for its slot: only late once that is a day gone.
+    var bad = cfg && cfg.dirty && Date.now() - ((cfg.enc ? cfg.next : cfg.at) || 0) > TCM.DAY;
     $("backup").hidden = !bad;
     if (bad) $("backup").textContent = "⚠ GitHub backup " + (cfg.at ? "failing since " + dateLabel(cfg.at) : "never succeeded") +
       (lastErr ? ": " + lastErr : "") + (/credentials/i.test(lastErr) ? " · token expired or revoked? Reconnect with a new one" : "");
@@ -815,15 +826,29 @@ details>.upcoming{margin:0;padding:.5rem .75rem;border-top:1px solid var(--line)
     }).catch(function (err) { alert("Import failed: " + err.message); });
   };
 
+  // Shows the new recovery code and waits until it is written down.
+  function showCode(code) {
+    $("syncOn").hidden = true; $("syncCodeBox").hidden = false; $("syncCode").value = code; $("syncCode").select();
+    return new Promise(function (resolve, reject) {
+      $("syncSaved").onclick = resolve;
+      $("syncCancel").onclick = function () { reject(new Error("Cancelled, nothing was sent")); };
+    }).finally(function () { $("syncCodeBox").hidden = true; $("syncCode").value = ""; });
+  }
+  $("syncCopy").onclick = function () {
+    $("syncCode").select();
+    navigator.clipboard.writeText($("syncCode").value).then(function () { $("syncCopy").textContent = "Copied"; }, function () {});
+  };
   $("syncConnect").onclick = function () {
-    sync.connect($("syncRepo").value, $("syncToken").value).then(function () { $("syncToken").value = ""; })
+    sync.connect($("syncRepo").value, $("syncToken").value, $("syncCodeIn").value, showCode)
+      .then(function () { $("syncToken").value = $("syncCodeIn").value = ""; })
       .catch(function (err) { alert(err.message); });
   };
+  $("syncNow").onclick = function () { sync.now(); };
   $("syncPush").onclick = function () { sync.push(true); };
   $("syncPull").onclick = function () {
     if (!sync.config().dirty || confirm("This device has unsaved punches. Replace them with the GitHub copy?")) sync.pull();
   };
-  $("syncOff").onclick = function () { if (confirm("Disconnect GitHub backup? The repo keeps its copy.")) sync.disconnect(); };
+  $("syncOff").onclick = function () { if (confirm("Disconnect GitHub backup? The repo keeps its copy." + (sync.config().enc ? " You will need your recovery code to reconnect." : ""))) sync.disconnect(); };
   // ?punch in the URL presses the button on open: NFC tag, iOS Shortcut, app
   // shortcut. ?punch=in and ?punch=out only ever go that way, for automations
   // that may fire twice. After the GitHub refresh, so another device's punches count.
